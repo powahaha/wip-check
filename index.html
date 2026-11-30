@@ -1021,6 +1021,7 @@ function startApp() {
             ${window.__WEB__ ? `<button class="btn" style="background:${L.color}" data-act="camera" ${locked ? 'disabled' : ''}>ยิง QR ด้วยกล้อง</button>` : ''}
             <button class="btn sec sm" data-act="kbd">${S.kbd ? 'ซ่อนคีย์บอร์ดบนจอ' : 'พิมพ์เอง (เปิดคีย์บอร์ดบนจอ)'}</button>
             <button class="btn sec sm" data-act="line-all">ของที่มีในไลน์ทั้งหมด</button>
+            <button class="btn sm" style="background:#17406F" data-act="print-sheet" ${M ? '' : 'disabled'}>🖨 พิมพ์ใบเช็คสต็อก (ยอด SimLex ล่าสุด)</button>
             <span class="muted">นับแล้ว ${d.entries.length} รายการ</span>
           </div>
         </div>
@@ -1140,7 +1141,7 @@ function startApp() {
             <button class="btn sm ${f === 'todo' ? '' : 'sec'}" data-act="all-filter" data-f="todo">ยังไม่นับ (${todo})</button>
             <button class="btn sm ${f === 'done' ? '' : 'sec'}" data-act="all-filter" data-f="done">นับแล้ว (${done})</button>
           </div>
-          <div class="row" style="gap:8px"><button class="btn sm sec" data-act="print">พิมพ์</button><button class="btn sm" style="background:#1E7B3C" data-act="all-excel">ดาวน์โหลด Excel</button></div>
+          <div class="row" style="gap:8px"><button class="btn sm sec" data-act="print">🖨 พิมพ์ใบเช็คสต็อก</button><button class="btn sm" style="background:#1E7B3C" data-act="all-excel">ดาวน์โหลด Excel</button></div>
         </div>
         <div class="mut" style="margin-top:6px">แสดง Item ในรายการ BOM ของไลน์นี้ที่ยอด SimLex ไม่เป็น 0 (ยอดติดลบแสดงด้วย) และที่นับไว้แล้ว · กดรายการเพื่อไปนับ</div>
       </div>
@@ -1500,6 +1501,7 @@ function startApp() {
     else if (act === 'all-excel') exportLineAll();
     else if (act === 'all-pick') { const c = b.dataset.code; R = { view: 'count', line: S.line }; S.view = 'count'; render(); lookup(c); }
     else if (act === 'fil') { S.fil = b.dataset.f; paintList(); }
+    else if (act === 'print-sheet') { const el = $('#pbad'); if (el && M) { el.innerHTML = printSheet(lineOf(S.line), lineAll(S.line), 'all'); document.body.classList.add('print-bad'); window.print(); setTimeout(() => document.body.classList.remove('print-bad'), 500); } }
     else if (act === 'print-bad') { const el = $('#pbad'); if (el) { el.innerHTML = badSheet(); document.body.classList.add('print-bad'); window.print(); setTimeout(() => document.body.classList.remove('print-bad'), 500); } }
     else if (act === 'sug-pick') { const c = $('#code'); if (c) c.value = ''; hideSug(); lookup(b.dataset.code); }
     else if (act === 'camera') camera();
