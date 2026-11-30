@@ -1501,7 +1501,7 @@ function startApp() {
     else if (act === 'all-excel') exportLineAll();
     else if (act === 'all-pick') { const c = b.dataset.code; R = { view: 'count', line: S.line }; S.view = 'count'; render(); lookup(c); }
     else if (act === 'fil') { S.fil = b.dataset.f; paintList(); }
-    else if (act === 'print-sheet') { const el = $('#pbad'); if (el && M) { el.innerHTML = printSheet(lineOf(S.line), lineAll(S.line), 'all'); document.body.classList.add('print-bad'); window.print(); setTimeout(() => document.body.classList.remove('print-bad'), 500); } }
+    else if (act === 'print-sheet') { const el = $('#pbad'); if (el && M) { el.innerHTML = printSheet(lineOf(S.line), lineAll(S.line), 'all'); const pg = document.createElement('style'); pg.id = 'pland'; pg.textContent = '@page{size:A4 landscape;margin:8mm}'; document.head.appendChild(pg); document.body.classList.add('print-bad'); window.print(); setTimeout(() => { document.body.classList.remove('print-bad'); pg.remove(); }, 500); } }
     else if (act === 'print-bad') { const el = $('#pbad'); if (el) { el.innerHTML = badSheet(); document.body.classList.add('print-bad'); window.print(); setTimeout(() => document.body.classList.remove('print-bad'), 500); } }
     else if (act === 'sug-pick') { const c = $('#code'); if (c) c.value = ''; hideSug(); lookup(b.dataset.code); }
     else if (act === 'camera') camera();
