@@ -322,6 +322,17 @@ table.t td.n,table.t th.n{text-align:right}
 .t.led td,.t.led th{padding:6px 10px}.t.led thead th{position:sticky;top:0;background:#fff}
 .t.led tr.lopen td{background:#EEF2FB}.t.led tr.lclose td{background:#F2F5F9}.t.led tr.lwin td{background:#FFF4D6}.t.led tr.lafter td{color:#999;background:#FAFAFA}
 .t.led tr.lA td{background:#FFE3CC}.lnote{font-size:12px;color:#8A5300;line-height:1.2}
+/* มือถือ: หน้าต่างตามรอยกว้างเต็มจอ, ตารางรับ-จ่ายย่อให้เห็นครบ 5 คอลัมน์ */
+@media screen and (max-width:640px){
+  .modal-bg{padding:8px}
+  .modal{padding:14px 12px;border-radius:14px}
+  .t.led{display:table;font-size:13px}
+  .t.led td,.t.led th{padding:5px 4px;white-space:normal}
+  .t.led th{font-size:12px}
+  .t.led td:nth-child(2){font-size:11px!important;word-break:break-all}
+  .t.led tr.lopen td:nth-child(2),.t.led tr.lclose td:nth-child(2){font-size:13px!important}
+  .ledwrap{max-height:60vh}
+}
 
 </style>
 </head>
