@@ -202,14 +202,21 @@ table.t td.n,table.t th.n{text-align:right}
 @media print{
   .hdr,.mbar,.alist,#qbar{display:none!important}
   .ptable{display:block}
-  .ptable h2{font-size:16px;margin:0 0 8px}
-  .ptable table{width:100%;border-collapse:collapse;font-size:11px}
-  .ptable th,.ptable td{border:1px solid #888;padding:4px 6px;text-align:left}
-  .ptable th{background:#17406F;color:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .ptable,.ptable *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .ptable .phd{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;border-left:14px solid var(--lc);background:#F3F5F8;padding:6px 12px;margin:0 0 8px}
+  .ptable .pln{font-size:34px;font-weight:800;line-height:1.1;color:var(--lc)}
+  .ptable .psb{font-size:12px;color:#333;text-align:right}
+  .ptable table{width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed}
+  .ptable th,.ptable td{border:1px solid #888;padding:3px 5px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ptable th{background:#17406F;color:#fff;font-size:10.5px}
+  .ptable th.sh{white-space:normal;text-align:center;line-height:1.2}
+  .ptable th.s0{background:#1F5FA6}.ptable th.s1{background:#C25E00}.ptable th.s2{background:#6B3FA0}
+  .ptable td.s0.new{background:#D6E4F5}.ptable td.s1.new{background:#FFE2C4}.ptable td.s2.new{background:#E6DAF5}
   .ptable td.n,.ptable th.n{text-align:right}
-  .ptable td:nth-child(6){min-width:70px}
-  .ptable td:nth-child(7){min-width:110px}
+  .ptable .dp{color:#1E7B3C;font-weight:700}.ptable .dn{color:#C62828;font-weight:700}
+  .ptable .gone{color:#888}
   .ptable tr{break-inside:avoid}
+  .ptable .plg{font-size:10.5px;color:#333;margin:6px 0 0}
   .wrap{max-width:none;padding:0}
   @page{size:A4;margin:10mm}
 }
@@ -658,13 +665,14 @@ function startApp() {
   function buildIndex(m) {
     if (!m) { M = null; return; }
     const info = {}, cand = {}, stock = {}, counts = {}, no = {}, notes = {};
+    const snaps = (m.snaps || []).map((s) => { const q = {}; Object.keys(s.q || {}).forEach((c) => { q[c.toUpperCase()] = Number(s.q[c]); }); return { n: s.n, at: s.at, file: s.file, q }; });
     (m.notes || []).forEach((r) => { const k = String(r[1]).toUpperCase(); (notes[k] = notes[k] || {})[r[0]] = String(r[2] || ''); });
     m.items.forEach((r) => { info[r[0].toUpperCase()] = { code: r[0], name: r[1], model: r[2], process: r[3] }; });
     m.cand.forEach((r) => { const k = r[1].toUpperCase(); (cand[k] = cand[k] || {})[r[0]] = true; if (r[2] !== undefined && r[2] !== null && r[2] !== '' && isFinite(Number(r[2]))) (no[k] = no[k] || {})[r[0]] = Number(r[2]); });
     m.stock.forEach((r) => { stock[r[0].toUpperCase()] = { code: r[0], name: r[1], qty: Number(r[2]) }; });
     const order = {};
     m.counts.forEach((r) => { const k = r[1].toUpperCase(); (counts[k] = counts[k] || {})[r[0]] = Number(r[2]); (order[r[0]] = order[r[0]] || []).push(k); });
-    M = { info, cand, stock, counts, order, no, notes, submitted: m.submitted || {}, tol: Number(m.tolerance) || 0, lineIds: m.lineIds || [] };
+    M = { info, cand, stock, counts, order, no, notes, snaps, submitted: m.submitted || {}, tol: Number(m.tolerance) || 0, lineIds: m.lineIds || [] };
   }
   const r3 = (x) => Math.round(x * 1000) / 1000;
   const lname = (id) => lineOf(id).name;
@@ -1071,6 +1079,43 @@ function startApp() {
   }
 
 
+  // ใบพิมพ์ "ใบเช็คของในไลน์": 1 Item ต่อ 1 แถว · # รันปกติ + NO. จากชีต Excel · ยอด SimLex 3 ครั้งล่าสุดที่อัปไฟล์ (สีหัวต่างกัน)
+  function printSheet(L, shown, f) {
+    const snaps = (M && M.snaps) || [];
+    let rows = shown.slice();
+    if (snaps.length && f !== 'done') {
+      const have = {}; rows.forEach((x) => { have[x.code.toUpperCase()] = true; });
+      Object.keys(M.cand).forEach((k) => {
+        if (!M.cand[k][S.line] || have[k]) return;
+        if (!snaps.some((s) => s.q[k])) return;
+        const it = M.info[k], st = M.stock[k];
+        rows.push({ code: (it && it.code) || (st && st.code) || k, name: (it && it.name) || (st && st.name) || '', no: noOf(k, S.line), note: noteOf(k, S.line), simlex: st ? st.qty : 0, others: [], done: false, gone: true });
+      });
+      rows.sort((a, b) => ((a.no === null ? 1e9 : a.no) - (b.no === null ? 1e9 : b.no)) || (a.code < b.code ? -1 : a.code > b.code ? 1 : 0));
+    }
+    const tm = (iso) => { const d = new Date(iso); if (isNaN(d)) return ''; const p = (v) => String(v).padStart(2, '0'); return p(d.getDate()) + '/' + p(d.getMonth() + 1) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); };
+    const sCols = snaps.length ? snaps.map((s, i) => `<col style="width:${snaps.length === 1 ? 14 : snaps.length === 2 ? 12 : 11}%">`).join('') : '<col style="width:12%">';
+    const sHead = snaps.length ? snaps.map((s, i) => `<th class="sh s${i}">SimLex ครั้งที่ ${s.n}<br>${esc(tm(s.at))}</th>`).join('') : '<th class="n">SimLex</th>';
+    const sCells = (x) => {
+      if (!snaps.length) return `<td class="n">${x.simlex === null ? '-' : fmt(x.simlex)}</td>`;
+      const k = x.code.toUpperCase();
+      return snaps.map((s, i) => {
+        const v = s.q[k] || 0;
+        if (i === 0) return `<td class="n s0">${fmt(v)}</td>`;
+        const pv = snaps[i - 1].q[k] || 0, d = r3(v - pv), isNew = !pv && v;
+        return `<td class="n s${i}${isNew ? ' new' : ''}">${fmt(v)}${d ? ` <span class="${d > 0 ? 'dp' : 'dn'}">${d > 0 ? '+' : ''}${fmt(d)}</span>` : ''}</td>`;
+      }).join('');
+    };
+    return `<div class="ptable">
+        <div class="phd" style="--lc:${L.color}"><div class="pln">ไลน์ ${esc(L.name)}</div>
+          <div class="psb">ใบเช็คของในไลน์ · รอบ ${esc((S.meta && S.meta.round && S.meta.round.label) || '')}<br>${f === 'todo' ? 'เฉพาะยังไม่นับ' : f === 'done' ? 'เฉพาะนับแล้ว' : 'ทั้งหมด'} <b>${rows.length}</b> รายการ</div></div>
+        <table><colgroup><col style="width:4%"><col style="width:5%"><col style="width:19%"><col style="width:${snaps.length >= 3 ? 22 : snaps.length === 2 ? 25 : 27}%">${sCols}<col></colgroup>
+        <thead><tr><th>#</th><th>NO.</th><th>Item</th><th>ชื่อ</th>${sHead}<th>หมายเหตุ</th></tr></thead>
+        <tbody>${rows.map((x, i) => `<tr${x.gone ? ' class="gone"' : ''}><td>${i + 1}</td><td>${x.no === null ? '-' : x.no}</td><td><b>${esc(x.code)}</b></td><td>${esc(x.name)}</td>${sCells(x)}<td>${esc(x.note || '')}</td></tr>`).join('')}</tbody></table>
+        <p class="plg"># = ลำดับในใบนี้ · NO. = เลขในชีต Excel ของไลน์${snaps.length > 1 ? ' · ช่องมีสีพื้น = ของที่เพิ่งมีในการอัปครั้งนั้น · <span class="dp">+เขียว</span> / <span class="dn">−แดง</span> = ยอดเปลี่ยนจากครั้งก่อน' : ''}${rows.some((x) => x.gone) ? ' · ตัวหนังสือสีเทา = ตอนนี้ SimLex เป็น 0 แล้ว' : ''}</p>
+        <p class="plg">พิมพ์เมื่อ ${esc(new Date().toLocaleString('th-TH'))} · ผู้นับ ______________ · ผู้ตรวจ ______________</p>
+      </div>`;
+  }
   function viewLineAll() {
     const L = lineOf(S.line);
     const list = lineAll(S.line);
@@ -1100,12 +1145,7 @@ function startApp() {
         <div class="mut" style="margin-top:6px">แสดง Item ในรายการ BOM ของไลน์นี้ที่ยอด SimLex ไม่เป็น 0 (ยอดติดลบแสดงด้วย) และที่นับไว้แล้ว · กดรายการเพื่อไปนับ</div>
       </div>
       <div class="alist noprint">${rows || '<div class="card muted">ไม่มีรายการ</div>'}</div>
-      <div class="ptable">
-        <h2>ใบเช็คของในไลน์ ${esc(L.name)} · รอบ ${esc((S.meta && S.meta.round && S.meta.round.label) || '')} · ${f === 'todo' ? 'เฉพาะยังไม่นับ' : f === 'done' ? 'เฉพาะนับแล้ว' : 'ทั้งหมด'} ${shown.length} รายการ</h2>
-        <table><thead><tr><th>NO.</th><th>Item</th><th>ชื่อ</th><th class="n">SimLex</th><th class="n">นับได้</th><th>จดยอดนับ</th><th>หมายเหตุ</th><th>ไลน์อื่น</th></tr></thead>
-        <tbody>${shown.map((x) => `<tr><td>${x.no === null ? '-' : x.no}</td><td><b>${esc(x.code)}</b></td><td>${esc(x.name)}</td><td class="n">${x.simlex === null ? '-' : fmt(x.simlex)}</td><td class="n">${x.done ? fmt(x.mine) : ''}</td><td></td><td>${esc(x.note || '')}</td><td>${esc(x.others.map((o) => o.name).join(', '))}</td></tr>`).join('')}</tbody></table>
-        <p>พิมพ์เมื่อ ${esc(new Date().toLocaleString('th-TH'))} · ผู้นับ ______________ · ผู้ตรวจ ______________</p>
-      </div>
+      ${printSheet(L, shown, f)}
     </div>`;
   }
   function loadStyleXlsx() {
