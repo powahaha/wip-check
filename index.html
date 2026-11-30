@@ -207,6 +207,7 @@ table.t td.n,table.t th.n{text-align:right}
   .ptable th{background:#17406F;color:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .ptable td.n,.ptable th.n{text-align:right}
   .ptable td:nth-child(6){min-width:70px}
+  .ptable td:nth-child(7){min-width:110px}
   .ptable tr{break-inside:avoid}
   .wrap{max-width:none;padding:0}
   @page{size:A4;margin:10mm}
@@ -1089,8 +1090,8 @@ function startApp() {
       <div class="alist noprint">${rows || '<div class="card muted">ไม่มีรายการ</div>'}</div>
       <div class="ptable">
         <h2>ใบเช็คของในไลน์ ${esc(L.name)} · รอบ ${esc((S.meta && S.meta.round && S.meta.round.label) || '')} · ${f === 'todo' ? 'เฉพาะยังไม่นับ' : f === 'done' ? 'เฉพาะนับแล้ว' : 'ทั้งหมด'} ${shown.length} รายการ</h2>
-        <table><thead><tr><th>NO.</th><th>Item</th><th>ชื่อ</th><th class="n">SimLex</th><th class="n">นับได้</th><th>จดยอดนับ</th><th>ไลน์อื่น</th></tr></thead>
-        <tbody>${shown.map((x) => `<tr><td>${x.no === null ? '-' : x.no}</td><td><b>${esc(x.code)}</b></td><td>${esc(x.name)}</td><td class="n">${x.simlex === null ? '-' : fmt(x.simlex)}</td><td class="n">${x.done ? fmt(x.mine) : ''}</td><td></td><td>${esc(x.others.map((o) => o.name).join(', '))}</td></tr>`).join('')}</tbody></table>
+        <table><thead><tr><th>NO.</th><th>Item</th><th>ชื่อ</th><th class="n">SimLex</th><th class="n">นับได้</th><th>จดยอดนับ</th><th>หมายเหตุ</th><th>ไลน์อื่น</th></tr></thead>
+        <tbody>${shown.map((x) => `<tr><td>${x.no === null ? '-' : x.no}</td><td><b>${esc(x.code)}</b></td><td>${esc(x.name)}</td><td class="n">${x.simlex === null ? '-' : fmt(x.simlex)}</td><td class="n">${x.done ? fmt(x.mine) : ''}</td><td></td><td></td><td>${esc(x.others.map((o) => o.name).join(', '))}</td></tr>`).join('')}</tbody></table>
         <p>พิมพ์เมื่อ ${esc(new Date().toLocaleString('th-TH'))} · ผู้นับ ______________ · ผู้ตรวจ ______________</p>
       </div>
     </div>`;
@@ -1113,9 +1114,9 @@ function startApp() {
       const list = all.filter((x) => f === 'all' || (f === 'todo' ? !x.done : x.done));
       const round = (S.meta && S.meta.round && S.meta.round.label) || '';
       const r3n = (v) => (v === null || v === undefined ? '' : Math.round(Number(v) * 1000) / 1000);
-      const head = ['NO.', 'Item', 'ชื่อ', 'Model', 'Process', 'ยอด SimLex', 'นับได้', 'ผลต่าง', 'สถานะ', 'จดยอดนับ', 'ไลน์อื่นที่มี'];
+      const head = ['NO.', 'Item', 'ชื่อ', 'Model', 'Process', 'ยอด SimLex', 'นับได้', 'ผลต่าง', 'สถานะ', 'จดยอดนับ', 'หมายเหตุ', 'ไลน์อื่นที่มี'];
       const aoa = [['ของที่มีในไลน์ ' + L.name + '  ·  รอบ ' + round], ['ทั้งหมด ' + list.length + ' รายการ  ·  นับแล้ว ' + list.filter((x) => x.done).length + '  ·  ยังไม่นับ ' + list.filter((x) => !x.done).length + '  ·  สร้างเมื่อ ' + new Date().toLocaleString('th-TH')], [], head];
-      list.forEach((x) => aoa.push([x.no === null ? '' : x.no, x.code, x.name, x.model, x.process, r3n(x.simlex), x.done ? r3n(x.mine) : '', x.done && x.simlex !== null ? r3n(x.mine - x.simlex) : '', x.done ? 'นับแล้ว' : 'ยังไม่นับ', '', x.others.map((o) => o.name).join(', ')]));
+      list.forEach((x) => aoa.push([x.no === null ? '' : x.no, x.code, x.name, x.model, x.process, r3n(x.simlex), x.done ? r3n(x.mine) : '', x.done && x.simlex !== null ? r3n(x.mine - x.simlex) : '', x.done ? 'นับแล้ว' : 'ยังไม่นับ', '', '', x.others.map((o) => o.name).join(', ')]));
       const ws = XLSX.utils.aoa_to_sheet(aoa);
       const thin = { style: 'thin', color: { rgb: 'B8C2CF' } };
       const box = { top: thin, bottom: thin, left: thin, right: thin };
@@ -1137,13 +1138,13 @@ function startApp() {
         if (c === 6 && x.done) st.font = Object.assign({}, font, { bold: true, color: { rgb: '1F5FA6' } });
         if (c === 7 && cell.v !== '') st.font = Object.assign({}, font, { bold: true, color: { rgb: cell.v > 0 ? '1E7B3C' : cell.v < 0 ? 'C62828' : '111111' } });
         if (c === 8) { st.alignment.horizontal = 'center'; st.font = Object.assign({}, font, { bold: true, color: { rgb: x.done ? '1F5FA6' : 'C25E00' } }); st.fill = { fgColor: { rgb: x.done ? 'E3EEFB' : 'FFEBD3' } }; }
-        if (c === 9) st.fill = { fgColor: { rgb: 'FFFFFF' } };
-        if (c === 10) st.font = Object.assign({}, font, { sz: 10, color: { rgb: '4A5565' } });
+        if (c === 9 || c === 10) st.fill = { fgColor: { rgb: 'FFFFFF' } };
+        if (c === 11) st.font = Object.assign({}, font, { sz: 10, color: { rgb: '4A5565' } });
         cell.s = st;
       }
-      ws['!cols'] = [{ wch: 7 }, { wch: 24 }, { wch: 32 }, { wch: 10 }, { wch: 14 }, { wch: 12 }, { wch: 11 }, { wch: 10 }, { wch: 11 }, { wch: 13 }, { wch: 24 }];
+      ws['!cols'] = [{ wch: 7 }, { wch: 24 }, { wch: 32 }, { wch: 10 }, { wch: 14 }, { wch: 12 }, { wch: 11 }, { wch: 10 }, { wch: 11 }, { wch: 13 }, { wch: 22 }, { wch: 24 }];
       ws['!rows'] = [{ hpt: 26 }, { hpt: 18 }, { hpt: 6 }, { hpt: 24 }];
-      ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 10 } }, { s: { r: 1, c: 0 }, e: { r: 1, c: 10 } }];
+      ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 11 } }, { s: { r: 1, c: 0 }, e: { r: 1, c: 11 } }];
       ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: HR, c: 0 }, e: { r: aoa.length - 1, c: head.length - 1 } }) };
       ws['!freeze'] = { xSplit: 0, ySplit: HR + 1 };
       ws['!views'] = [{ state: 'frozen', ySplit: HR + 1, topLeftCell: 'A' + (HR + 2) }];
