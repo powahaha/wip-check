@@ -191,7 +191,7 @@ table.t td.n,table.t th.n{text-align:right}
 .arow .oth{font-size:14px;color:#3B4655;margin-top:2px}
 .mbar .allc{color:#111}.mbar .todoc{color:#C25E00}
 /* v3: จอกว้างให้รายการเต็มความกว้าง, การ์ดสูงเท่ากัน, คอลัมน์ตัวเลขตรงกัน */
-.cgrid{grid-template-columns:minmax(0,440px) minmax(0,1fr);grid-template-areas:"scan panel" "list list"}
+@media (min-width:901px){.cgrid{grid-template-columns:minmax(0,440px) minmax(0,1fr);grid-template-areas:"scan panel" "list list"}}
 .a-list{margin-top:12px}
 @media (min-width:901px){.a-panel.empty{align-self:start}}
 .entry{min-height:92px;height:92px;align-items:center;gap:14px;padding:8px 14px;overflow:hidden}
