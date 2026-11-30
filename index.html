@@ -832,6 +832,7 @@ function startApp() {
     return `<div class="hdr" style="--hc:${color || '#17406F'}">
       ${back ? `<button class="btn ghost" data-act="back" aria-label="ย้อนกลับ">&#8592; ย้อนกลับ</button>` : ''}
       <div class="title">${esc(title)}</div>
+      ${(() => { try { return localStorage.getItem('pcUser') === '1'; } catch (_) { return false; } })() ? `<a class="btn ghost noprint" style="display:inline-flex;align-items:center;text-decoration:none;white-space:nowrap" href="${H.base}?page=pc" target="_top">&#128421; หน้า PC</a>` : ''}
       <div class="who">${S.meta ? 'รอบ ' + esc(S.meta.round.label) : ''}${S.who ? '<br>' + esc(S.who) : ''}</div>
     </div>`;
   }
@@ -1589,6 +1590,7 @@ function startPc() {
 
   function head() {
     const m = S.meta;
+    try { localStorage.setItem('pcUser', '1'); } catch (_) {}
     return `<div class="hdr"><div class="title">เช็คสต็อก WIP - PC / ผู้บริหาร</div>
       ${m ? `<label class="noprint" style="display:flex;gap:8px;align-items:center;font-size:15px">รอบ
         <select id="round" style="min-height:40px;width:auto">${m.rounds.map((r) => `<option value="${r.id}" ${(S.roundId ? Number(S.roundId) === r.id : r.id === m.round.id) ? 'selected' : ''}>${esc(r.label)}${r.status === 'closed' ? ' (ปิดแล้ว)' : ''}</option>`).join('')}</select></label>` : ''}
