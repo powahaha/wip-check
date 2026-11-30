@@ -197,6 +197,7 @@ table.t td.n,table.t th.n{text-align:right}
 .arow .ncol{flex-basis:100px}
 .mbar{z-index:6}
 @media (max-width:640px){.ncol{flex-basis:70px}.ncol b{font-size:18px}.entry .dbox{flex-basis:70px;width:70px;margin-right:14px}.entry .seq{min-width:32px;height:32px;font-size:15px}}
+.nt{font-size:14px;color:#8A5A00;margin-top:2px;overflow-wrap:anywhere}
 .ptable{display:none}
 @media print{
   .hdr,.mbar,.alist,#qbar{display:none!important}
@@ -656,13 +657,14 @@ function startApp() {
   let M = null;
   function buildIndex(m) {
     if (!m) { M = null; return; }
-    const info = {}, cand = {}, stock = {}, counts = {}, no = {};
+    const info = {}, cand = {}, stock = {}, counts = {}, no = {}, notes = {};
+    (m.notes || []).forEach((r) => { const k = String(r[1]).toUpperCase(); (notes[k] = notes[k] || {})[r[0]] = String(r[2] || ''); });
     m.items.forEach((r) => { info[r[0].toUpperCase()] = { code: r[0], name: r[1], model: r[2], process: r[3] }; });
     m.cand.forEach((r) => { const k = r[1].toUpperCase(); (cand[k] = cand[k] || {})[r[0]] = true; if (r[2] !== undefined && r[2] !== null && r[2] !== '' && isFinite(Number(r[2]))) (no[k] = no[k] || {})[r[0]] = Number(r[2]); });
     m.stock.forEach((r) => { stock[r[0].toUpperCase()] = { code: r[0], name: r[1], qty: Number(r[2]) }; });
     const order = {};
     m.counts.forEach((r) => { const k = r[1].toUpperCase(); (counts[k] = counts[k] || {})[r[0]] = Number(r[2]); (order[r[0]] = order[r[0]] || []).push(k); });
-    M = { info, cand, stock, counts, order, no, submitted: m.submitted || {}, tol: Number(m.tolerance) || 0, lineIds: m.lineIds || [] };
+    M = { info, cand, stock, counts, order, no, notes, submitted: m.submitted || {}, tol: Number(m.tolerance) || 0, lineIds: m.lineIds || [] };
   }
   const r3 = (x) => Math.round(x * 1000) / 1000;
   const lname = (id) => lineOf(id).name;
@@ -723,7 +725,7 @@ function startApp() {
       const others = Object.keys(Object.assign({}, M.cand[k] || {}, per)).filter((l) => l !== line)
         .map((l) => ({ name: lname(l), qty: per[l] !== undefined ? per[l] : null }));
       return { code: (it && it.code) || (st && st.code) || k, name: (it && it.name) || (st && st.name) || '', model: it ? it.model : '', process: it ? it.process : '',
-        simlex: st ? st.qty : null, mine, done: mine !== null, others, no: noOf(k, line) };
+        simlex: st ? st.qty : null, mine, done: mine !== null, others, no: noOf(k, line), note: noteOf(k, line) };
     }).sort((a, b) => ((a.no === null ? 1e9 : a.no) - (b.no === null ? 1e9 : b.no)) || (a.code < b.code ? -1 : a.code > b.code ? 1 : 0));
   }
   // เลข NO. = เลขเดียวกับใบเช็คสต็อก (คอลัมน์ NO. ในชีตไลน์ของไฟล์ BOM) ใช้เรียกรายการ
@@ -733,6 +735,11 @@ function startApp() {
     return x && x[line] !== undefined ? x[line] : null;
   }
   function seqOf(code) { return noOf(code, S.line); }
+  function noteOf(code, line) {
+    if (!M || !M.notes) return '';
+    const x = M.notes[String(code).toUpperCase()];
+    return (x && x[line]) || '';
+  }
   function putEntry(e) {
     if (M) { const o = (M.order[S.line] = M.order[S.line] || []); const k = e.code.toUpperCase(); if (o.indexOf(k) < 0) o.push(k); }
     const list = S.lineData.entries.filter((x) => x.code.toUpperCase() !== e.code.toUpperCase());
@@ -941,7 +948,7 @@ function startApp() {
         ? `<div class="oth1">${(e.others || []).map((o) => `<span class="ltag ${o.qty !== null ? 'has' : ''}">${esc(o.name)} ${o.qty !== null ? fmt(o.qty) : (o.submitted ? '0' : 'ยังไม่นับ')}</span>`).join('')}</div>` : '';
       return `<div class="entry-wrap"><button class="entry m-${c.k} ${S.item && S.item.code.toUpperCase() === e.code.toUpperCase() ? 'sel' : ''}" style="--lc:${L.color}" data-act="open-entry" data-code="${esc(e.code)}">
         <div class="seq">${seq || '-'}</div>
-        <div class="c"><div class="code">${esc(e.code)} <span class="chip ${c.k}">${c.t}</span></div><div class="nm">${esc(e.name)}</div>${oth}</div>
+        <div class="c"><div class="code">${esc(e.code)} <span class="chip ${c.k}">${c.t}</span></div><div class="nm">${esc(e.name)}</div>${noteOf(e.code, S.line) ? `<div class="nt">📝 ${esc(noteOf(e.code, S.line))}</div>` : ''}${oth}</div>
         <div class="ncol"><span class="mut">นับได้</span><b class="cnt">${fmt(e.qty)}</b>${counted.length ? `<span class="tot">รวม ${fmt(e.total)}</span>` : ''}</div>
         <div class="ncol"><span class="mut">SimLex</span><b class="sx">${c.nosim ? '0' : fmt(c.sx)}</b>${c.nosim ? '<span class="tot">ไม่มีใน SimLex</span>' : ''}</div>
         <div class="dbox ${diffCls(c.d)}"><b>${c.d > 0 ? '+' : ''}${fmt(c.d)}</b></div>
@@ -967,7 +974,7 @@ function startApp() {
       <thead><tr><th>#</th><th class="n">NO.</th><th>Item</th><th>ชื่อ</th><th>Process</th><th class="n">ไลน์นี้</th><th>+ ไลน์อื่น</th><th class="n">รวม</th><th class="n">SimLex</th><th class="n">ส่วนต่าง</th><th>นับใหม่</th><th>สาเหตุ</th></tr></thead>
       <tbody>${bad.length ? bad.map((r, i) => {
         const e = r.e, oth = (e.others || []).filter((o) => o.qty !== null && Number(o.qty) !== 0);
-        return `<tr><td>${i + 1}</td><td class="n">${r.seq || '-'}</td><td><b>${esc(e.code)}</b></td><td>${esc(e.name)}</td><td>${esc(proc(e))}</td><td class="n"><b>${fmt(e.qty)}</b></td><td class="oth">${oth.length ? oth.map((o) => `${esc(o.name)} <b>${fmt(o.qty)}</b>`).join(' · ') : '<span class="mut">-</span>'}</td><td class="n">${fmt(e.total)}</td><td class="n">${r.c.nosim ? '0' : fmt(r.c.sx)}</td><td class="n d ${diffCls(r.c.d)}"><b>${sgn(r.c.d)}</b></td><td></td><td></td></tr>`;
+        return `<tr><td>${i + 1}</td><td class="n">${r.seq || '-'}</td><td><b>${esc(e.code)}</b></td><td>${esc(e.name)}</td><td>${esc(proc(e))}</td><td class="n"><b>${fmt(e.qty)}</b></td><td class="oth">${oth.length ? oth.map((o) => `${esc(o.name)} <b>${fmt(o.qty)}</b>`).join(' · ') : '<span class="mut">-</span>'}</td><td class="n">${fmt(e.total)}</td><td class="n">${r.c.nosim ? '0' : fmt(r.c.sx)}</td><td class="n d ${diffCls(r.c.d)}"><b>${sgn(r.c.d)}</b></td><td></td><td>${esc(noteOf(e.code, S.line))}</td></tr>`;
       }).join('') : '<tr><td colspan="12" style="text-align:center">ไม่มีรายการไม่ตรง</td></tr>'}</tbody></table>
       <p class="pfoot">พิมพ์เมื่อ ${esc(new Date().toLocaleString('th-TH'))} &nbsp;·&nbsp; ผู้นับใหม่ ________________ &nbsp;·&nbsp; ผู้ตรวจ ________________</p>`;
   }
@@ -1053,6 +1060,11 @@ function startApp() {
         ${it.mine !== null ? `<button class="btn sec big" style="flex:0 0 auto" data-act="add" ${locked || S.busy ? 'disabled' : ''}>บวกเพิ่ม</button>` : ''}
       </div>
       <p class="muted" style="margin:10px 0 0;font-size:15px">"บันทึกยอด" = ใช้ตัวเลขนี้แทนยอดเดิม &nbsp;·&nbsp; "บวกเพิ่ม" = เอาไปบวกกับที่นับไว้แล้ว (เช่น เจอของอีกกอง)</p>
+      <label class="l" for="note" style="margin-top:14px">หมายเหตุ (ไม่บังคับ · จดเลขหรือข้อความ ระบบจำไว้ให้)</label>
+      <div class="row" style="gap:8px;flex-wrap:nowrap">
+        <input id="note" type="text" maxlength="200" autocomplete="off" value="${esc(noteOf(it.code, S.line))}" placeholder="เช่น ของอยู่หลังเครื่อง / รอ QC 20 ชิ้น" style="flex:1;min-width:0" ${S.lineData && S.lineData.round && S.lineData.round.status !== 'open' ? 'disabled' : ''}>
+        <button class="btn sec" style="flex:0 0 auto" data-act="save-note" ${S.lineData && S.lineData.round && S.lineData.round.status !== 'open' ? 'disabled' : ''}>บันทึกหมายเหตุ</button>
+      </div>
       ${it.known ? `<button class="btn sec sm" style="margin-top:12px;margin-right:8px" data-act="trace">🔍 ตามรอย (รับ-จ่ายใน SimLex เดือนนี้)</button>` : ''}
       ${it.mine !== null && !locked ? `<button class="btn sec sm" style="margin-top:12px" data-act="rename">คีย์รหัสผิด? เปลี่ยนรหัส (ย้ายยอด ${fmt(it.mine)} ไปรหัสที่ถูก)</button>` : ''}
     </div>`;
@@ -1067,7 +1079,7 @@ function startApp() {
     const shown = list.filter((x) => f === 'all' || (f === 'todo' ? !x.done : x.done));
     const rows = shown.map((x, i) => `<button class="arow ${x.done ? 'done' : 'todo'}" data-act="all-pick" data-code="${esc(x.code)}">
         <div class="an">${x.no === null ? '-' : x.no}</div>
-        <div class="c"><div class="code">${esc(x.code)}</div><div class="nm">${esc(x.name)}</div>
+        <div class="c"><div class="code">${esc(x.code)}</div><div class="nm">${esc(x.name)}</div>${x.note ? `<div class="nt">📝 ${esc(x.note)}</div>` : ''}
           ${x.others.length ? `<div class="oth1">${x.others.map((o) => `<span class="ltag ${o.qty !== null ? 'has' : ''}">${esc(o.name)}${o.qty !== null ? ' ' + fmt(o.qty) : ''}</span>`).join('')}</div>` : ''}</div>
         <div class="ncol"><span class="mut">SimLex</span><b class="sx">${x.simlex === null ? '-' : fmt(x.simlex)}</b></div>
         <div class="ncol st">${x.done ? `<span class="mut">นับแล้ว</span><b class="cnt">${fmt(x.mine)}</b>` : '<b class="todo-t">ยังไม่นับ</b>'}</div>
@@ -1091,7 +1103,7 @@ function startApp() {
       <div class="ptable">
         <h2>ใบเช็คของในไลน์ ${esc(L.name)} · รอบ ${esc((S.meta && S.meta.round && S.meta.round.label) || '')} · ${f === 'todo' ? 'เฉพาะยังไม่นับ' : f === 'done' ? 'เฉพาะนับแล้ว' : 'ทั้งหมด'} ${shown.length} รายการ</h2>
         <table><thead><tr><th>NO.</th><th>Item</th><th>ชื่อ</th><th class="n">SimLex</th><th class="n">นับได้</th><th>จดยอดนับ</th><th>หมายเหตุ</th><th>ไลน์อื่น</th></tr></thead>
-        <tbody>${shown.map((x) => `<tr><td>${x.no === null ? '-' : x.no}</td><td><b>${esc(x.code)}</b></td><td>${esc(x.name)}</td><td class="n">${x.simlex === null ? '-' : fmt(x.simlex)}</td><td class="n">${x.done ? fmt(x.mine) : ''}</td><td></td><td></td><td>${esc(x.others.map((o) => o.name).join(', '))}</td></tr>`).join('')}</tbody></table>
+        <tbody>${shown.map((x) => `<tr><td>${x.no === null ? '-' : x.no}</td><td><b>${esc(x.code)}</b></td><td>${esc(x.name)}</td><td class="n">${x.simlex === null ? '-' : fmt(x.simlex)}</td><td class="n">${x.done ? fmt(x.mine) : ''}</td><td></td><td>${esc(x.note || '')}</td><td>${esc(x.others.map((o) => o.name).join(', '))}</td></tr>`).join('')}</tbody></table>
         <p>พิมพ์เมื่อ ${esc(new Date().toLocaleString('th-TH'))} · ผู้นับ ______________ · ผู้ตรวจ ______________</p>
       </div>
     </div>`;
@@ -1116,7 +1128,7 @@ function startApp() {
       const r3n = (v) => (v === null || v === undefined ? '' : Math.round(Number(v) * 1000) / 1000);
       const head = ['NO.', 'Item', 'ชื่อ', 'Model', 'Process', 'ยอด SimLex', 'นับได้', 'ผลต่าง', 'สถานะ', 'จดยอดนับ', 'หมายเหตุ', 'ไลน์อื่นที่มี'];
       const aoa = [['ของที่มีในไลน์ ' + L.name + '  ·  รอบ ' + round], ['ทั้งหมด ' + list.length + ' รายการ  ·  นับแล้ว ' + list.filter((x) => x.done).length + '  ·  ยังไม่นับ ' + list.filter((x) => !x.done).length + '  ·  สร้างเมื่อ ' + new Date().toLocaleString('th-TH')], [], head];
-      list.forEach((x) => aoa.push([x.no === null ? '' : x.no, x.code, x.name, x.model, x.process, r3n(x.simlex), x.done ? r3n(x.mine) : '', x.done && x.simlex !== null ? r3n(x.mine - x.simlex) : '', x.done ? 'นับแล้ว' : 'ยังไม่นับ', '', '', x.others.map((o) => o.name).join(', ')]));
+      list.forEach((x) => aoa.push([x.no === null ? '' : x.no, x.code, x.name, x.model, x.process, r3n(x.simlex), x.done ? r3n(x.mine) : '', x.done && x.simlex !== null ? r3n(x.mine - x.simlex) : '', x.done ? 'นับแล้ว' : 'ยังไม่นับ', '', x.note || '', x.others.map((o) => o.name).join(', ')]));
       const ws = XLSX.utils.aoa_to_sheet(aoa);
       const thin = { style: 'thin', color: { rgb: 'B8C2CF' } };
       const box = { top: thin, bottom: thin, left: thin, right: thin };
@@ -1217,6 +1229,16 @@ function startApp() {
     } catch (e) { toast(e.message, true); }
   }
 
+  async function saveNote() {
+    const it = S.item; if (!it) return;
+    const el = $('#note'); const v = (el ? el.value : '').trim().slice(0, 200);
+    try {
+      const r = await api('/api/note', { method: 'POST', body: JSON.stringify({ line: S.line, code: it.code, note: v, name: S.who }) });
+      if (M) { const k = it.code.toUpperCase(); (M.notes[k] = M.notes[k] || {})[S.line] = (r && r.note) || ''; }
+      toast(v ? 'บันทึกหมายเหตุแล้ว' : 'ลบหมายเหตุแล้ว', false);
+      paintList();
+    } catch (e) { toast(e.message, true); }
+  }
   async function save(mode) {
     if (!S.item || S.busy) return;
     const q = $('#qty') ? $('#qty').value.replace(/,/g, '').trim() : S.qty;
@@ -1428,6 +1450,7 @@ function startApp() {
     } else if (act === 'ask-del') askDelete(b.dataset.code, b.dataset.qty);
     else if (act === 'rename') renameFlow();
     else if (act === 'trace') traceFlow();
+    else if (act === 'save-note') saveNote();
     else if (act === 'open-entry') lookup(b.dataset.code, true);
     else if (act === 'save') save('set');
     else if (act === 'add') save('add');
