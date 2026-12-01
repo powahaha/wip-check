@@ -1111,7 +1111,7 @@ function startApp() {
   function printSheet(L, shown, f) {
     const snaps = (M && M.snaps) || [];
     let rows = shown.slice();
-    if (snaps.length && f !== 'done') {
+    if (snaps.length && f === 'all') {
       const have = {}; rows.forEach((x) => { have[x.code.toUpperCase()] = true; });
       Object.keys(M.cand).forEach((k) => {
         if (!M.cand[k][S.line] || have[k]) return;
