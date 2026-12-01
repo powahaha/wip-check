@@ -1116,6 +1116,7 @@ function startApp() {
       Object.keys(M.cand).forEach((k) => {
         if (!M.cand[k][S.line] || have[k]) return;
         if (!snaps.some((s) => s.q[k])) return;
+        if (f === 'todo' && M.counts[k] && M.counts[k][S.line] !== undefined) return;
         const it = M.info[k], st = M.stock[k];
         rows.push({ code: (it && it.code) || (st && st.code) || k, name: (it && it.name) || (st && st.name) || '', no: noOf(k, S.line), note: noteOf(k, S.line), simlex: st ? st.qty : 0, others: [], done: false, gone: true });
       });
@@ -1168,7 +1169,7 @@ function startApp() {
             <button class="btn sm ${f === 'todo' ? '' : 'sec'}" data-act="all-filter" data-f="todo">ยังไม่นับ (${todo})</button>
             <button class="btn sm ${f === 'done' ? '' : 'sec'}" data-act="all-filter" data-f="done">นับแล้ว (${done})</button>
           </div>
-          <div class="row" style="gap:8px"><button class="btn sm sec" data-act="print">🖨 พิมพ์ใบเช็คสต็อก</button><button class="btn sm" style="background:#1E7B3C" data-act="all-excel">ดาวน์โหลด Excel</button></div>
+          <div class="row" style="gap:8px"><button class="btn sm sec" data-act="print">🖨 พิมพ์${f === 'todo' ? 'เฉพาะยังไม่นับ (' + todo + ')' : f === 'done' ? 'เฉพาะนับแล้ว (' + done + ')' : 'ใบเช็คสต็อก'}</button><button class="btn sm" style="background:#1E7B3C" data-act="all-excel">ดาวน์โหลด Excel</button></div>
         </div>
         <div class="mut" style="margin-top:6px">แสดง Item ในรายการ BOM ของไลน์นี้ที่ยอด SimLex ไม่เป็น 0 (ยอดติดลบแสดงด้วย) และที่นับไว้แล้ว · กดรายการเพื่อไปนับ</div>
       </div>
@@ -1389,6 +1390,19 @@ function startApp() {
         return { k, code: (it && it.code) || (st && st.code) || k, name: (it && it.name) || (st && st.name) || '', inLine: !!(M.cand[k] && M.cand[k][S.line]), mine: per[S.line], s: score(k) }; })
       .sort((a, b) => a.s - b.s || (b.inLine - a.inLine) || (a.k < b.k ? -1 : 1)).slice(0, 14);
   }
+  // ช่องพิมพ์รหัสเอง: แนะนำรหัสจาก BOM + STOCK PD2 ระหว่างพิมพ์ (ตัดช่องว่าง/ขีดออกตอนเทียบ)
+  function renameSuggest(q) {
+    if (!M) return '';
+    const Q = String(q || '').toUpperCase().trim(), Z = Q.replace(/[\s-]/g, '');
+    if (Z.length < 2) return '';
+    const keys = {}; Object.keys(M.info).forEach((k) => { keys[k] = 1; }); Object.keys(M.stock).forEach((k) => { keys[k] = 1; });
+    const cur = S.item ? S.item.code.toUpperCase() : '';
+    return Object.keys(keys).filter((k) => k !== cur && (k.includes(Q) || k.replace(/[\s-]/g, '').includes(Z)))
+      .map((k) => { const it = M.info[k], st = M.stock[k], per = M.counts[k] || {};
+        return { k, code: (it && it.code) || (st && st.code) || k, name: (it && it.name) || (st && st.name) || '', inLine: !!(M.cand[k] && M.cand[k][S.line]), mine: per[S.line], sx: st ? st.qty : null, s: k.startsWith(Q) ? 0 : 1 }; })
+      .sort((a, b) => (b.inLine - a.inLine) || a.s - b.s || (a.k < b.k ? -1 : 1)).slice(0, 12)
+      .map((c) => `<button type="button" class="sugi" data-pick="${esc(c.code)}" style="min-height:52px"><b>${esc(c.code)}</b><span>${esc(c.name)}${c.inLine ? ' · อยู่ในไลน์นี้' : ''}${c.sx !== null ? ' · SimLex ' + fmt(c.sx) : ''}${c.mine !== undefined ? ' · นับไว้แล้ว ' + fmt(c.mine) : ''}</span></button>`).join('');
+  }
   function modalBox(html, w) {
     return new Promise((resolve) => {
       const ov = document.createElement('div'); ov.className = 'modal-bg';
@@ -1398,6 +1412,8 @@ function startApp() {
       ov.addEventListener('click', (e) => { const x = e.target.closest('[data-pick]'); if (x) done(x.dataset.pick); else if (e.target === ov || e.target.closest('[data-x=no]')) done(null); });
       ov.addEventListener('keydown', (e) => { if (e.key === 'Escape') done(null); if (e.key === 'Enter' && e.target.id === 'rn-in' && e.target.value.trim()) { e.preventDefault(); e.stopPropagation(); done(e.target.value.trim()); } });
       const inp = ov.querySelector('#rn-in'); if (inp) inp.focus();
+      const sg = ov.querySelector('#rn-sug');
+      if (inp && sg) inp.addEventListener('input', () => { const h = renameSuggest(inp.value); sg.innerHTML = h; sg.style.display = h ? '' : 'none'; });
       const ok = ov.querySelector('[data-x=ok]'); if (ok) ok.addEventListener('click', () => { const v = inp && inp.value.trim(); if (v) done(v); });
     });
   }
@@ -1426,7 +1442,8 @@ function startApp() {
       <p style="margin:0 0 10px">รหัสเดิม <b>${esc(from)}</b> · ยอด <b>${fmt(qty)}</b> · ไลน์ ${esc(L.name)}</p>
       ${list ? `<div class="muted" style="margin-bottom:4px">รหัสที่ใกล้เคียง (แตะเพื่อเลือก)</div><div class="sug" style="position:static;max-height:46vh;border-width:1px;box-shadow:none">${list}</div>` : '<div class="muted">ไม่พบรหัสใกล้เคียง พิมพ์รหัสที่ถูกด้านล่าง</div>'}
       <label class="l" for="rn-in" style="margin-top:12px">หรือพิมพ์รหัสที่ถูก</label>
-      <input id="rn-in" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="รหัสที่ถูกต้อง">
+      <input id="rn-in" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="พิมพ์บางส่วนของรหัส เช่น E40B-003">
+      <div id="rn-sug" class="sug" style="position:static;max-height:40vh;border-width:1px;box-shadow:none;margin-top:6px;display:none"></div>
       <div class="row" style="gap:12px;margin-top:14px"><button type="button" class="btn sec big" style="flex:1" data-x="no">ยกเลิก</button><button type="button" class="btn big" style="flex:1" data-x="ok">ใช้รหัสที่พิมพ์</button></div>`);
     if (!to || to.toUpperCase() === from.toUpperCase()) return;
     const k = to.toUpperCase(), have = M && M.counts[k] && M.counts[k][S.line] !== undefined ? M.counts[k][S.line] : null;
