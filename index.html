@@ -230,6 +230,7 @@ table.t td.n,table.t th.n{text-align:right}
   .ptable td.n,.ptable th.n{text-align:right}
   .ptable .dp{color:#1E7B3C;font-weight:700}.ptable .dn{color:#C62828;font-weight:700}
   .ptable .gone{color:#888}
+  .ptable td.oth{font-size:10px;white-space:normal}.ptable td.oth .mut{color:#999}
   .ptable tr{break-inside:avoid}
   .ptable .plg{font-size:10.5px;color:#333;margin:6px 0 0}
   .wrap{max-width:none;padding:0}
@@ -1137,10 +1138,10 @@ function startApp() {
     return `<div class="ptable">
         <div class="phd" style="--lc:${L.color}"><div class="pln">ไลน์ ${esc(L.name)}</div>
           <div class="psb">ใบเช็คของในไลน์ · รอบ ${esc((S.meta && S.meta.round && S.meta.round.label) || '')}<br>${f === 'todo' ? 'เฉพาะยังไม่นับ' : f === 'done' ? 'เฉพาะนับแล้ว' : 'ทั้งหมด'} <b>${rows.length}</b> รายการ</div></div>
-        <table><colgroup><col style="width:4%"><col style="width:5%"><col style="width:19%"><col style="width:${snaps.length >= 3 ? 22 : snaps.length === 2 ? 25 : 27}%">${sCols}<col></colgroup>
-        <thead><tr><th>#</th><th>NO.</th><th>Item</th><th>ชื่อ</th>${sHead}<th>หมายเหตุ</th></tr></thead>
-        <tbody>${rows.map((x, i) => `<tr${x.gone ? ' class="gone"' : ''}><td>${i + 1}</td><td>${x.no === null ? '-' : x.no}</td><td><b>${esc(x.code)}</b></td><td>${esc(x.name)}</td>${sCells(x)}<td>${esc(x.note || '')}</td></tr>`).join('')}</tbody></table>
-        <p class="plg"># = ลำดับในใบนี้ · NO. = เลขในชีต Excel ของไลน์${snaps.length > 1 ? ' · ช่องมีสีพื้น = ของที่เพิ่งมีในการอัปครั้งนั้น · <span class="dp">+เขียว</span> / <span class="dn">−แดง</span> = ยอดเปลี่ยนจากครั้งก่อน' : ''}${rows.some((x) => x.gone) ? ' · ตัวหนังสือสีเทา = ตอนนี้ SimLex เป็น 0 แล้ว' : ''}</p>
+        <table><colgroup><col style="width:4%"><col style="width:5%"><col style="width:19%"><col style="width:${snaps.length >= 3 ? 16 : snaps.length === 2 ? 19 : 21}%">${sCols}<col style="width:14%"><col></colgroup>
+        <thead><tr><th>#</th><th>NO.</th><th>Item</th><th>ชื่อ</th>${sHead}<th>ไลน์อื่นที่นับ</th><th>หมายเหตุ</th></tr></thead>
+        <tbody>${rows.map((x, i) => `<tr${x.gone ? ' class="gone"' : ''}><td>${i + 1}</td><td>${x.no === null ? '-' : x.no}</td><td><b>${esc(x.code)}</b></td><td>${esc(x.name)}</td>${sCells(x)}<td class="oth">${(x.others || []).map((o) => o.qty !== null && o.qty !== undefined ? `<b>${esc(o.name)} ${fmt(o.qty)}</b>` : `<span class="mut">${esc(o.name)} -</span>`).join(', ')}</td><td>${esc(x.note || '')}</td></tr>`).join('')}</tbody></table>
+        <p class="plg"># = ลำดับในใบนี้ · NO. = เลขในชีต Excel ของไลน์ · ไลน์อื่นที่นับ: ตัวหนา = นับแล้ว, เทา (-) = ยังไม่นับ${snaps.length > 1 ? ' · ช่องมีสีพื้น = ของที่เพิ่งมีในการอัปครั้งนั้น · <span class="dp">+เขียว</span> / <span class="dn">−แดง</span> = ยอดเปลี่ยนจากครั้งก่อน' : ''}${rows.some((x) => x.gone) ? ' · ตัวหนังสือสีเทา = ตอนนี้ SimLex เป็น 0 แล้ว' : ''}</p>
         <p class="plg">พิมพ์เมื่อ ${esc(new Date().toLocaleString('th-TH'))} · ผู้นับ ______________ · ผู้ตรวจ ______________</p>
       </div>`;
   }
