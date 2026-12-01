@@ -285,7 +285,6 @@ table.t td.n,table.t th.n{text-align:right}
 /* v7: หัวใบไม่ตรง ไลน์ + % ใหญ่ · กระดาษแนวนอน */
 @page land{size:A4 landscape;margin:8mm}
 @media print{
-  .pbad{page:land}
   .pbad .phead{display:flex;align-items:center;gap:18px;border:3px solid var(--lc);border-left-width:14px;border-radius:8px;padding:8px 14px;margin:0 0 6px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .pbad .phead .pl{flex:1}
   .pbad .phead .pt{font-size:12px;color:#444}
@@ -1546,7 +1545,7 @@ function startApp() {
     else if (act === 'all-pick') { const c = b.dataset.code; R = { view: 'count', line: S.line }; S.view = 'count'; render(); lookup(c); }
     else if (act === 'fil') { S.fil = b.dataset.f; paintList(); }
     else if (act === 'print-sheet') { const el = $('#pbad'); if (el && M) { el.innerHTML = printSheet(lineOf(S.line), lineAll(S.line), 'all'); const pg = document.createElement('style'); pg.id = 'pland'; pg.textContent = '@page{size:A4 landscape;margin:8mm}'; document.head.appendChild(pg); document.body.classList.add('print-bad'); window.print(); setTimeout(() => { document.body.classList.remove('print-bad'); pg.remove(); }, 500); } }
-    else if (act === 'print-bad') { const el = $('#pbad'); if (el) { el.innerHTML = badSheet(); document.body.classList.add('print-bad'); window.print(); setTimeout(() => document.body.classList.remove('print-bad'), 500); } }
+    else if (act === 'print-bad') { const el = $('#pbad'); if (el) { el.innerHTML = badSheet(); const pg = document.createElement('style'); pg.textContent = '@page{size:A4 landscape;margin:8mm}'; document.head.appendChild(pg); document.body.classList.add('print-bad'); window.print(); setTimeout(() => { document.body.classList.remove('print-bad'); pg.remove(); }, 500); } }
     else if (act === 'sug-pick') { const c = $('#code'); if (c) c.value = ''; hideSug(); lookup(b.dataset.code); }
     else if (act === 'camera') camera();
     else if (act === 'kbd') { S.kbd = !S.kbd; render(); const c = $('#code'); if (c) c.focus(); }
@@ -1883,9 +1882,9 @@ function startPc() {
       <thead><tr><th>#</th><th>Item</th><th>ชื่อ</th><th>Process</th><th class="n">SimLex</th><th>ไลน์ใน BOM</th><th>นับได้</th><th>หมายเหตุ</th></tr></thead><tbody>
       ${P.notCountedList.map((x, i) => `<tr><td>${i + 1}</td><td><b>${esc(x.code)}</b></td><td>${esc(x.name)}</td><td>${esc(x.process)}</td><td class="n"><b>${fmt(x.qty)}</b></td><td>${esc(x.lines.join(', ') || '-')}</td><td></td><td></td></tr>`).join('')}</tbody></table>
       <p class="pfoot">ผู้ตรวจ ________________</p></div>`;
-    document.body.classList.add('print-bad', 'print-all');
+    const pg = document.createElement('style'); pg.textContent = '@page{size:A4 landscape;margin:8mm}'; document.head.appendChild(pg); document.body.classList.add('print-bad', 'print-all');
     window.print();
-    setTimeout(() => document.body.classList.remove('print-bad', 'print-all'), 800);
+    setTimeout(() => { document.body.classList.remove('print-bad', 'print-all'); pg.remove(); }, 800);
   }
   function printBad(lineId) {
     const P = S.pre; if (!P) return;
@@ -1900,9 +1899,9 @@ function startPc() {
       <p class="pnote">ตรง = ต่าง 0 หรือ ±1 (แบบไฟล์ TOTAL) · ตรงเป๊ะ ${P.exactPct}% · SimLex มีของแต่ยังไม่มีใครนับ ${P.notCounted} รายการ (ไม่นำมาคิด %)</p></div>`;
     let box = document.getElementById('pall'); if (!box) { box = document.createElement('div'); box.id = 'pall'; document.body.appendChild(box); }
     box.innerHTML = cover + ls.map(lineSheet).join('');
-    document.body.classList.add('print-bad', 'print-all');
+    const pg = document.createElement('style'); pg.textContent = '@page{size:A4 landscape;margin:8mm}'; document.head.appendChild(pg); document.body.classList.add('print-bad', 'print-all');
     window.print();
-    setTimeout(() => document.body.classList.remove('print-bad', 'print-all'), 800);
+    setTimeout(() => { document.body.classList.remove('print-bad', 'print-all'); pg.remove(); }, 800);
   }
 
   // ---------- รายงานประจำเดือน (รูปแบบไฟล์ TOTAL STOCK PD2) + แนวโน้ม ----------
