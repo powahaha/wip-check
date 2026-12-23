@@ -58,6 +58,23 @@ h1,h2,h3{margin:0}
 .tile{display:flex;flex-direction:column;justify-content:space-between;min-height:170px;padding:22px;border:0;border-radius:20px;text-align:left;color:#fff;background:var(--tc,var(--navy))}
 .tile .tn{font-size:28px;font-weight:700;line-height:1.25}
 .tile .ts{font-size:16px;opacity:.95}
+.pcmenu{position:relative}
+.pcmenu>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border-radius:12px;border:2px solid rgba(255,255,255,.7);color:#fff;font-weight:700;font-size:16px;white-space:nowrap}
+.pcmenu>summary::-webkit-details-marker{display:none}
+.pcmenu[open]>summary{background:rgba(255,255,255,.18)}
+.pcmenu .pm{position:absolute;right:0;top:calc(100% + 8px);width:300px;max-width:calc(100vw - 24px);background:#fff;color:#1d2633;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.25);padding:8px;z-index:20}
+.pcmenu .pm a.pi{display:block;padding:10px 12px;border-radius:10px;color:#1d2633;text-decoration:none}
+.pcmenu .pm a.pi:hover,.pcmenu .pm a.pi:focus{background:#EEF2F7}
+.pcmenu .pm .pt{font-weight:700;font-size:16px}
+.pcmenu .pm .ps{font-size:13px;color:#5B6676}
+.pcmenu .pm .pg{padding:10px 12px;border-top:1px solid #E3E7ED;margin-top:4px}
+.pcmenu .pm .pb{display:flex;gap:8px;margin-top:8px}
+.pcmenu .pm .pb a{flex:1;text-align:center;padding:8px 6px;border-radius:10px;background:#EEF2F7;color:#17406F;font-weight:700;font-size:14px;text-decoration:none}
+.pcmenu .pm .pb a.main{background:#17406F;color:#fff}
+.tcell{display:flex;flex-direction:column;gap:6px;min-width:0}
+.tcell .tile{flex:1}
+.tcell .alt{font-size:14px;color:#5B6676;text-align:center}
+.tcell .alt a{color:#17406F;font-weight:700}
 .tile.off{background:#E3E7ED;color:#4A5565;border:2px dashed #9AA5B4}
 .pbar{height:8px;border-radius:4px;background:rgba(255,255,255,.3);overflow:hidden}
 .pbar>i{display:block;height:8px;background:#fff}
@@ -848,17 +865,19 @@ function startApp() {
     render();
     const c2 = $('#code'); if (c2 && cv) c2.value = cv;
   }
+  document.addEventListener('click', (e) => { document.querySelectorAll('details.pcmenu[open]').forEach((d) => { if (!d.contains(e.target)) d.open = false; }); });
   window.addEventListener('online', () => { qFail = 0; runQueue(); });
   setTimeout(runQueue, 1500);
 
   const lineOf = (id) => (S.meta && S.meta.lines.find((l) => l.id === id)) || { id, name: id, color: '#17406F' };
 
   // ---------- views ----------
-  function header(title, back, color) {
+  function header(title, back, color, extra) {
     return `<div class="hdr" style="--hc:${color || '#17406F'}">
       ${back ? `<button class="btn ghost" data-act="back" aria-label="ย้อนกลับ">&#8592; ย้อนกลับ</button>` : ''}
       <div class="title">${esc(title)}</div>
-      ${(() => { try { return localStorage.getItem('pcUser') === '1'; } catch (_) { return false; } })() ? `<a class="btn ghost noprint" style="display:inline-flex;align-items:center;text-decoration:none;white-space:nowrap" href="${H.base}?page=pc" target="_top">&#128421; หน้า PC</a>` : ''}
+      ${extra || ''}
+      ${!extra && (() => { try { return localStorage.getItem('pcUser') === '1'; } catch (_) { return false; } })() ? `<a class="btn ghost noprint" style="display:inline-flex;align-items:center;text-decoration:none;white-space:nowrap" href="${H.base}?page=pc" target="_top">&#128421; หน้า PC</a>` : ''}
       <div class="who">${S.meta ? 'รอบ ' + esc(S.meta.round.label) : ''}${S.who ? '<br>' + esc(S.who) : ''}</div>
     </div>`;
   }
@@ -869,7 +888,12 @@ function startApp() {
     if (m && !m.itemCount) warn.push('PC ยังไม่ได้นำเข้าไฟล์ BOM (รายการ Item ของแต่ละไลน์)');
     if (m && !m.stockCount) warn.push('PC ยังไม่ได้อัปโหลดไฟล์ STOCK PD2 ของรอบนี้ จึงยังเทียบกับ SimLex ไม่ได้');
     if (m && m.round.status !== 'open') warn.push('รอบนี้ปิดแล้ว ดูได้อย่างเดียว');
-    return header('ระบบจัดการงานโรงงาน') + `<div class="wrap">
+    return header('ระบบจัดการงานโรงงาน', false, null, `<details class="pcmenu noprint" data-testid="pcmenu"><summary>&#128274; PC</summary><div class="pm">
+        <a class="pi" href="${H.base}?page=pc" target="_top"><div class="pt">&#128203; เช็คสต็อก</div><div class="ps">สรุปและตั้งค่า</div></a>
+        <a class="pi" href="https://powahaha.github.io/pc-scan/" target="_top"><div class="pt">&#128230; วัสดุสิ้นเปลือง</div><div class="ps">หน้าคลัง PC (ใส่ PIN)</div></a>
+        <div class="pg"><div class="pt">&#128197; ยืนยันแผนผลิต</div><div class="ps">หน้า PC · ใช้ไวไฟโรงงาน</div>
+          <div class="pb"><a class="main" href="http://192.168.0.175:8080/pc" target="_top">เครื่องหลัก</a><a href="http://192.168.0.134:8080/pc" target="_top">เครื่องสำรอง</a></div></div>
+      </div></details>`) + `<div class="wrap">
       <h1 style="font-size:32px;margin:6px 0 4px">เมนูหลัก</h1>
       <p class="muted" style="margin:0 0 18px">เลือกงานที่ต้องการทำ</p>
       ${warn.map((w) => `<div class="banner warn" style="margin-bottom:12px">${esc(w)}</div>`).join('')}
@@ -882,9 +906,18 @@ function startApp() {
           <svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l3 3v15H6z"/><path d="M15 3v3h3"/><path d="M9 11h6M9 15h6M9 19h3"/></svg>
           <div><div class="tn">ใบเบิกวัสดุสิ้นเปลือง</div><div class="ts">สแกนของ ขอเบิก ดูสถานะใบเบิกของแผนก</div></div>
         </a>
+        <div class="tcell">
+          <a class="tile" style="min-height:220px;--tc:#6B3FA0;text-decoration:none" href="http://192.168.0.175:8080/" target="_top" data-testid="go-plan">
+            <svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M8.5 15.5l2.2 2.2L15.5 13"/></svg>
+            <div><div class="tn">ยืนยันแผนผลิต โรง 1</div><div class="ts">รับทราบแผน แจ้งทำไม่ได้ ส่งยอด</div></div>
+          </a>
+          <div class="alt">ใช้ไวไฟโรงงาน · เปิดไม่ขึ้น? <a href="http://192.168.0.134:8080/" target="_top">ลองเครื่องสำรอง</a></div>
+        </div>
+        <button class="tile off" style="min-height:220px" disabled><div></div><div><div class="tn" style="font-size:24px">โปรเจกต์ถัดไป</div><div class="ts">เร็วๆ นี้</div></div></button>
+        <button class="tile off" style="min-height:220px" disabled><div></div><div><div class="tn" style="font-size:24px">โปรเจกต์ถัดไป</div><div class="ts">เร็วๆ นี้</div></div></button>
         <button class="tile off" style="min-height:220px" disabled><div></div><div><div class="tn" style="font-size:24px">โปรเจกต์ถัดไป</div><div class="ts">เร็วๆ นี้</div></div></button>
       </div>
-      <p class="muted" style="margin-top:24px">สำหรับ PC / ผู้บริหาร: <a href="${H.base}?page=pc" target="_top">เปิดหน้าสรุปและตั้งค่า</a></p>
+      <p class="muted" style="margin-top:24px">สำหรับ PC / ผู้บริหาร: กดปุ่ม &#128274; PC มุมขวาบน</p>
     </div>`;
   }
 
