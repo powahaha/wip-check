@@ -448,11 +448,13 @@ if (!window.APP_CONFIG || !window.APP_CONFIG.api || /PUT_YOUR/.test(window.APP_C
       rowsOf(name).forEach(function (a) {
         for (var i = 0; i < a.length - 4; i++) {
           if (typeof a[i] === 'number' && typeof a[i + 1] === 'string' && a[i + 1].trim() &&
-              typeof a[i + 2] === 'string' && typeof a[i + 3] === 'string') {
+              ((typeof a[i + 2] === 'string' && typeof a[i + 3] === 'string') ||
+               // แถวที่ช่องชื่อหรือ Model ว่าง แต่มี Process = Item จริง ห้ามข้าม (เลข NO. จะหาย)
+               ((a[i + 2] == null || typeof a[i + 2] === 'string') && (a[i + 3] == null || typeof a[i + 3] === 'string') && typeof a[i + 4] === 'string' && a[i + 4].trim()))) {
             var code = a[i + 1].trim(), k = code.toUpperCase();
             if (!seen[k]) {
               seen[k] = true;
-              list.push({ code: code, name: String(a[i + 2]).trim(), model: String(a[i + 3]).trim(),
+              list.push({ code: code, name: a[i + 2] == null ? '' : String(a[i + 2]).trim(), model: a[i + 3] == null ? '' : String(a[i + 3]).trim(),
                 process: a[i + 4] == null ? '' : String(a[i + 4]).trim(),
                 grp: i > 0 && a[i - 1] != null ? String(a[i - 1]).trim() : '', no: a[i] });
             }
@@ -1042,7 +1044,7 @@ function startApp() {
     else if (S.fil === 'ok') rows = rows.filter((r) => r.c.k === 'ok');
     const q = S.q.trim().toUpperCase().replace(/^#/, '');
     // พิมพ์แค่ตัวเลข = หาตามเลข NO. (เลขเดียวกับใบเช็คสต็อก) ถ้าไม่มีเลขนั้นจึงค้นในรหัส/ชื่อ
-    if (q && /^\d+$/.test(q) && rows.some((r) => r.seq === Number(q))) rows = rows.filter((r) => r.seq === Number(q));
+    if (q && /^\d+$/.test(q) && lineHasNo(Number(q))) rows = rows.filter((r) => r.seq === Number(q));
     else if (q) rows = rows.filter((r) => String(r.e.code).toUpperCase().includes(q) || String(r.e.name || '').toUpperCase().includes(q));
     const num = (x) => (x === null || x === undefined ? 0 : Number(x));
     if (S.sort === 'seq') rows.sort((a, b) => (a.seq || 1e9) - (b.seq || 1e9));
@@ -1050,6 +1052,35 @@ function startApp() {
     else if (S.sort === 'sx') rows.sort((a, b) => num(b.c.sx) - num(a.c.sx) || a.i - b.i);
     else if (S.sort === 'diff') rows.sort((a, b) => Math.abs(b.c.d) - Math.abs(a.c.d) || a.i - b.i);
     return rows;
+  }
+  function lineHasNo(no) {
+    return !!(M && M.no) && Object.keys(M.no).some((k) => Number(M.no[k][S.line]) === no);
+  }
+  // ตัวที่ยังไม่ได้นับของไลน์นี้ ที่ตรงกับคำค้น (เลข NO. ตามใบเช็ค / รหัส / ชื่อ) กดแล้วใส่ยอดได้เลย
+  function todoRows() {
+    const q = S.q.trim().toUpperCase().replace(/^#/, ''), d = S.lineData;
+    if (!q || !M || !M.no || d.submitted_at || d.round.status !== 'open') return [];
+    const done = {}; d.entries.forEach((e) => { done[e.code.toUpperCase()] = true; });
+    const byNo = /^\d+$/.test(q) && lineHasNo(Number(q));
+    return Object.keys(M.no).filter((k) => M.no[k][S.line] !== undefined && !done[k]).map((k) => {
+      const it = M.info[k], st = M.stock[k];
+      return { code: (it && it.code) || (st && st.code) || k, name: (it && it.name) || (st && st.name) || '', no: M.no[k][S.line], sx: st ? st.qty : null };
+    }).filter((x) => (byNo ? Number(x.no) === Number(q) : x.code.toUpperCase().includes(q) || String(x.name).toUpperCase().includes(q)))
+      .sort((a, b) => (Number(a.no) || 1e9) - (Number(b.no) || 1e9));
+  }
+  function todoHTML(t) {
+    return t.slice(0, 20).map((x) => `<button class="arow todo" style="margin-bottom:8px" data-act="todo-pick" data-code="${esc(x.code)}">
+        <div class="an">${x.no === null ? '-' : x.no}</div>
+        <div class="c"><div class="code">${esc(x.code)}</div><div class="nm">${esc(x.name)}</div></div>
+        <div class="ncol"><span class="mut">SimLex</span><b class="sx">${x.sx === null ? '-' : fmt(x.sx)}</b></div>
+        <div class="ncol"><b class="todo-t">ยังไม่นับ</b><span class="mut">กดเพื่อใส่ยอด</span></div>
+      </button>`).join('') + (t.length > 20 ? `<div class="card muted">ยังมีอีก ${t.length - 20} รายการ พิมพ์เพิ่มให้แคบลง</div>` : '');
+  }
+  // รายการที่นับแล้ว + ตัวที่ยังไม่นับที่ตรงกับคำค้น
+  function listBox(rows) {
+    const t = todoRows(), n = S.lineData.entries.length;
+    if (rows.length || t.length) return todoHTML(t) + entryHTML(rows);
+    return `<div class="card muted">${S.q.trim() ? 'ไม่พบ "' + esc(S.q.trim()) + '" ในรายการของไลน์นี้' : (n ? 'ไม่มีรายการที่ตรงกับตัวกรอง' : 'ยังไม่มีรายการ ยิง QR หรือพิมพ์เลข NO. / รหัส Item เพื่อเริ่มนับ')}</div>`;
   }
   function filterBtns() {
     const d = S.lineData; let okN = 0, badN = 0;
@@ -1095,12 +1126,12 @@ function startApp() {
       }).join('') : '<tr><td colspan="12" style="text-align:center">ไม่มีรายการไม่ตรง</td></tr>'}</tbody></table>
       <p class="pfoot">พิมพ์เมื่อ ${esc(new Date().toLocaleString('th-TH'))} &nbsp;·&nbsp; ผู้นับใหม่ ________________ &nbsp;·&nbsp; ผู้ตรวจ ________________</p>`;
   }
-  function shownText(rows) { return 'แสดง ' + rows.length + ' จาก ' + S.lineData.entries.length + ' รายการ'; }
+  function shownText(rows) { const t = todoRows().length; return (t ? 'ยังไม่นับ ' + t + ' · ' : '') + 'แสดง ' + rows.length + ' จาก ' + S.lineData.entries.length + ' รายการ'; }
   // วาดเฉพาะส่วนรายการใหม่ ไม่วาดทั้งหน้า (ช่องค้นหาไม่หลุดโฟกัสตอนพิมพ์)
   function paintList() {
     if (!S.lineData || S.view !== 'count') return;
     const rows = listRows(), d = S.lineData;
-    const el = $('#entries'); if (el) el.innerHTML = rows.length ? entryHTML(rows) : `<div class="card muted">${d.entries.length ? 'ไม่มีรายการที่ตรงกับตัวกรอง' : 'ยังไม่มีรายการ ยิง QR หรือพิมพ์รหัส Item เพื่อเริ่มนับ'}</div>`;
+    const el = $('#entries'); if (el) el.innerHTML = listBox(rows);
     const sh = $('#shown'); if (sh) sh.textContent = shownText(rows);
     const fb = $('#fbtns'); if (fb) fb.innerHTML = filterBtns();
   }
@@ -1117,7 +1148,6 @@ function startApp() {
         <div class="mtrack"><div class="mfill" style="width:${pct}%"></div></div>
         <div class="mut" style="margin-top:6px">กรอบขวาสุด = ยอดนับ (รวมทุกไลน์) − SimLex · ยอดไลน์อื่นอัปเดตตอนเปิดหน้านี้</div>
       </div>` : '';
-    const listHTML = n ? entryHTML(rows) : '';
     return header('นับสต็อก - ' + L.name, true, L.color) + `<div class="wrap">
       ${locked ? `<div class="banner info" style="margin-bottom:14px">ไลน์นี้ส่งยอดแล้วเมื่อ ${esc(thTime(d.submitted_at))} &nbsp; <button class="btn sec sm" data-act="reopen">แก้ไขต่อ</button></div>` : ''}
       ${d.round.status !== 'open' ? '<div class="banner warn" style="margin-bottom:14px">รอบนี้ปิดแล้ว ดูได้อย่างเดียว</div>' : ''}
@@ -1138,11 +1168,11 @@ function startApp() {
         <div class="a-list">
           ${sumBar}
           <div class="lbar">
-            <input id="lsearch" type="search" value="${esc(S.q)}" placeholder="ค้นหา: เลข NO. ตามใบเช็ค (เช่น 6) หรือรหัส / ชื่อ" aria-label="ค้นหาในรายการ">
+            <input id="lsearch" type="search" value="${esc(S.q)}" placeholder="พิมพ์เลข NO. ตามใบเช็ค (เช่น 6) หรือรหัส / ชื่อ" aria-label="ค้นหาในรายการ">
             <select id="sortby" aria-label="เรียงตาม">${Object.keys(SORTS).map((k) => `<option value="${k}" ${S.sort === k ? 'selected' : ''}>${SORTS[k]}</option>`).join('')}</select>
           </div>
-          <div class="lbar"><div id="fbtns" class="fbtns">${filterBtns()}</div><span id="shown" class="mut">${n ? shownText(rows) : ''}</span>${badN ? `<button class="btn sm" style="background:#C62828" data-act="print-bad">พิมพ์ใบไม่ตรง (${badN})</button>` : ''}</div>
-          <div id="entries">${n ? (listHTML || '<div class="card muted">ไม่มีรายการที่ตรงกับตัวกรอง</div>') : '<div class="card muted">ยังไม่มีรายการ ยิง QR หรือพิมพ์รหัส Item เพื่อเริ่มนับ</div>'}</div>
+          <div class="lbar"><div id="fbtns" class="fbtns">${filterBtns()}</div><span id="shown" class="mut">${n || S.q ? shownText(rows) : ''}</span>${badN ? `<button class="btn sm" style="background:#C62828" data-act="print-bad">พิมพ์ใบไม่ตรง (${badN})</button>` : ''}</div>
+          <div id="entries">${listBox(rows)}</div>
           <button class="btn sec big" style="width:100%;margin-top:6px;min-height:56px;font-size:19px" data-act="summary">ดูสรุปและส่งยอด</button>
         </div>
       </div>
@@ -1620,6 +1650,7 @@ function startApp() {
     else if (act === 'trace') traceFlow();
     else if (act === 'save-note') saveNote();
     else if (act === 'open-entry') lookup(b.dataset.code, true);
+    else if (act === 'todo-pick') { S.q = ''; lookup(b.dataset.code); }
     else if (act === 'save') save('set');
     else if (act === 'add') save('add');
     else if (act === 'retry') route();
@@ -1672,6 +1703,11 @@ function startApp() {
       ev.preventDefault();
       const pick = SUG.idx >= 0 && SUG.shown[SUG.idx] ? SUG.shown[SUG.idx].code : null;
       const v = pick || ev.target.value; ev.target.value = ''; hideSug(); lookup(v);
+    }
+    else if (ev.target.id === 'lsearch') {
+      ev.preventDefault();
+      const t = todoRows(), l = S.q.trim() ? listRows() : [];
+      if (t.length + l.length === 1) { S.q = ''; lookup(t.length ? t[0].code : l[0].e.code); }
     }
     else if (ev.target.id === 'qty') { ev.preventDefault(); save('set'); }
   });
