@@ -464,6 +464,8 @@ const H = (() => {
   const getAdmin = () => memAdmin || (() => { try { return sessionStorage.getItem('adminCode') || ''; } catch (_) { return ''; } })();
   const setCode = (c) => { memCode = c; store('appCode', c); };
   const setAdmin = (c) => { memAdmin = c; try { sessionStorage.setItem('adminCode', c); } catch (_) {} };
+  // ลิงก์ให้หัวหน้า: ?k=รหัสกลาง → จำรหัสไว้ในเครื่อง แล้วลบออกจากแถบที่อยู่ (หัวหน้าไม่ต้องพิมพ์รหัส)
+  try { const u = new URL(location.href); const k = u.searchParams.get('k'); if (k) { setCode(k); u.searchParams.delete('k'); history.replaceState(null, '', u.pathname + u.search + u.hash); } } catch (_) {}
 
   function rawCall(path, opt) {
     return new Promise((resolve, reject) => {
@@ -648,7 +650,7 @@ const H = (() => {
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
   }
 
-  return { base, api, readWorkbook, download, xlsx: loadXlsx, confirm: confirmBox, dialog, ledger, stockCard };
+  return { base, api, readWorkbook, download, xlsx: loadXlsx, confirm: confirmBox, dialog, ledger, stockCard, getCode };
 })();
 
 </script>
@@ -910,6 +912,7 @@ function startApp() {
     if (m && m.round.status !== 'open') warn.push('รอบนี้ปิดแล้ว ดูได้อย่างเดียว');
     return header('ระบบจัดการงานโรงงาน', false, null, `<details class="pcmenu noprint" data-testid="pcmenu"><summary>&#128274; PC</summary><div class="pm">
         <a class="pi" href="${H.base}?page=pc" target="_top"><div class="pt">&#128203; เช็คสต็อก</div><div class="ps">สรุปและตั้งค่า</div></a>
+        <a class="pi" href="#" data-act="copy-leader-link"><div class="pt">&#128279; ลิงก์ให้หัวหน้า</div><div class="ps">คัดลอกไปส่ง LINE · เปิดแล้วไม่ต้องใส่รหัส</div></a>
         <a class="pi" href="https://powahaha.github.io/pc-scan/" target="_top"><div class="pt">&#128230; วัสดุสิ้นเปลือง</div><div class="ps">หน้าคลัง PC (ใส่ PIN)</div></a>
         <div class="pg"><div class="pt">&#128197; ยืนยันแผนผลิต</div><div class="ps">หน้า PC · <svg class="wf" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#5B6676" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8.8a15 15 0 0 1 20 0"/><path d="M5 12.6a10 10 0 0 1 14 0"/><path d="M8.5 16.3a5 5 0 0 1 7 0"/><circle cx="12" cy="19.6" r="1.2" fill="#5B6676" stroke="none"/></svg> ใช้ไวไฟโรงงาน</div>
           <div class="pb"><a class="main" href="http://192.168.0.175:8080/pc" target="_top">เครื่องหลัก</a><a href="http://192.168.0.134:8080/pc" target="_top">เครื่องสำรอง</a></div></div>
@@ -1602,6 +1605,18 @@ function startApp() {
     else if (act === 'print-sheet') { const el = $('#pbad'); if (el && M) { el.innerHTML = printSheet(lineOf(S.line), lineAll(S.line), 'all'); const pg = document.createElement('style'); pg.id = 'pland'; pg.textContent = '@page{size:A4 landscape;margin:8mm}'; document.head.appendChild(pg); document.body.classList.add('print-bad'); window.print(); setTimeout(() => { document.body.classList.remove('print-bad'); pg.remove(); }, 500); } }
     else if (act === 'print-bad') { const el = $('#pbad'); if (el) { el.innerHTML = badSheet(); const pg = document.createElement('style'); pg.textContent = '@page{size:A4 landscape;margin:8mm}'; document.head.appendChild(pg); document.body.classList.add('print-bad'); window.print(); setTimeout(() => { document.body.classList.remove('print-bad'); pg.remove(); }, 500); } }
     else if (act === 'sug-pick') { const c = $('#code'); if (c) c.value = ''; hideSug(); lookup(b.dataset.code); }
+    else if (act === 'copy-leader-link') {
+      ev.preventDefault();
+      const k = H.getCode();
+      if (!k) toast('เครื่องนี้ยังไม่มีรหัสกลาง ใส่รหัสก่อนแล้วค่อยกดใหม่', true);
+      else {
+        const url = (H.base || (location.origin + location.pathname)) + '?openExternalBrowser=1&k=' + encodeURIComponent(k);
+        const done = () => toast('คัดลอกลิงก์ให้หัวหน้าแล้ว วางในกลุ่ม LINE ได้เลย');
+        const fb = () => { const t = document.createElement('textarea'); t.value = url; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); done(); } catch (_) { prompt('คัดลอกลิงก์นี้', url); } t.remove(); };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, fb); else fb();
+      }
+      const d = b.closest('details'); if (d) d.open = false;
+    }
     else if (act === 'camera') camera();
     else if (act === 'kbd') { S.kbd = !S.kbd; render(); const c = $('#code'); if (c) c.focus(); }
     else if (act === 'summary') nav('summary', S.line);
