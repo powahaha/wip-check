@@ -149,6 +149,19 @@ table.t td.n,table.t th.n{text-align:right}
 .qbar.err{background:#B4470B}
 /* หน้านับ: ช่องยิง > รายละเอียด/ช่องจำนวน > รายการ (จอแคบเรียงบนลงล่าง จอกว้างแบ่งซ้ายขวา) */
 .cgrid{display:grid;grid-template-columns:440px minmax(0,1fr);grid-template-areas:"scan panel" "list panel";gap:0 18px;align-items:start}
+@media screen and (max-width:640px){
+  .a-scan .scanrow:not(.kbdon){display:none}
+  .a-scan .btnrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .a-scan .btnrow .camb{grid-column:1/-1;min-height:64px;font-size:22px;width:100%}
+  .a-scan .btnrow .mlink{min-height:44px;font-size:15px;padding:0 8px}
+  .a-scan .btnrow .m-hide{display:none}
+  .a-scan .btnrow .cntn{grid-column:1/-1;text-align:center}
+  .othl{display:block}.othc{display:none}
+  .a-panel{scroll-margin-top:84px!important}
+}
+@media screen and (min-width:641px){.othl{display:none}.othc{display:block}}
+.othl{background:#EEF2F7;border-radius:12px;padding:10px 14px;font-size:15px}
+.othl summary{cursor:pointer;font-weight:700}
 .a-scan{grid-area:scan;min-width:0}.a-panel{grid-area:panel;min-width:0;scroll-margin-top:8px}.a-list{grid-area:list;min-width:0}
 @media (max-width:900px){.cgrid{grid-template-columns:minmax(0,1fr);grid-template-areas:"scan" "panel" "list"}.a-panel.empty{display:none}.a-panel{margin-bottom:14px}}
 .entry{border-left-width:10px}
@@ -1077,15 +1090,15 @@ function startApp() {
       ${d.round.status !== 'open' ? '<div class="banner warn" style="margin-bottom:14px">รอบนี้ปิดแล้ว ดูได้อย่างเดียว</div>' : ''}
       <div class="cgrid">
         <div class="a-scan">
-          <div class="row" style="flex-wrap:nowrap;margin-bottom:10px">
+          <div class="row scanrow ${S.kbd ? 'kbdon' : ''}" style="flex-wrap:nowrap;margin-bottom:10px">
             <div class="sugwrap"><input id="code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="รหัส Item (เครื่องยิงจะพิมพ์ให้เอง)" placeholder="ยิง QR ด้วยเครื่องยิง หรือพิมพ์รหัส Item (พิมพ์บางส่วนแล้วเลือกจากรายการได้)" inputmode="${S.kbd ? 'text' : 'none'}" style="min-height:56px" ${locked ? 'disabled' : ''}><div id="sug" class="sug" role="listbox" hidden></div></div>
           </div>
-          <div class="row" style="margin-bottom:10px">
-            ${window.__WEB__ ? `<button class="btn" style="background:${L.color}" data-act="camera" ${locked ? 'disabled' : ''}>ยิง QR ด้วยกล้อง</button>` : ''}
-            <button class="btn sec sm" data-act="kbd">${S.kbd ? 'ซ่อนคีย์บอร์ดบนจอ' : 'พิมพ์เอง (เปิดคีย์บอร์ดบนจอ)'}</button>
-            <button class="btn sec sm" data-act="line-all">ของที่มีในไลน์ทั้งหมด</button>
-            <button class="btn sm" style="background:#17406F" data-act="print-sheet" ${M ? '' : 'disabled'}>🖨 พิมพ์ใบเช็คสต็อก (ยอด SimLex ล่าสุด)</button>
-            <span class="muted">นับแล้ว ${d.entries.length} รายการ</span>
+          <div class="row btnrow" style="margin-bottom:10px">
+            ${window.__WEB__ ? `<button class="btn camb" style="background:${L.color}" data-act="camera" ${locked ? 'disabled' : ''}>📷 ยิง QR ด้วยกล้อง</button>` : ''}
+            <button class="btn sec sm mlink" data-act="kbd">${S.kbd ? 'ซ่อนช่องพิมพ์' : '⌨ พิมพ์รหัสเอง'}</button>
+            <button class="btn sec sm mlink" data-act="line-all">📋 ของที่มีในไลน์</button>
+            <button class="btn sm m-hide" style="background:#17406F" data-act="print-sheet" ${M ? '' : 'disabled'}>🖨 พิมพ์ใบเช็คสต็อก (ยอด SimLex ล่าสุด)</button>
+            <span class="muted cntn">นับแล้ว ${d.entries.length} รายการ</span>
           </div>
         </div>
         <div class="a-panel ${S.item ? '' : 'empty'}" id="panel">${panelItem(L, locked)}</div>
@@ -1124,7 +1137,8 @@ function startApp() {
         <div class="stat wait" style="flex:1"><span>ยอด SimLex (STOCK PD2)</span><b>${it.simlex === null ? 'ไม่มีใน STOCK PD2' : fmt(it.simlex)}</b></div>
         <div class="stat wait" style="flex:1"><span>ไลน์นี้นับไว้แล้ว</span><b>${it.mine === null ? '-' : fmt(it.mine)}</b></div>
       </div>
-      <div class="card" style="background:#EEF2F7;padding:12px 16px"><div style="font-weight:700;margin-bottom:4px">ไลน์อื่นที่มี Item นี้</div>${others}</div>
+      <div class="card othc" style="background:#EEF2F7;padding:12px 16px"><div style="font-weight:700;margin-bottom:4px">ไลน์อื่นที่มี Item นี้</div>${others}</div>
+      <details class="othl"><summary>ไลน์อื่น: ${esc(it.others.length ? it.others.map((o) => o.name + ' ' + (o.qty !== null ? fmt(o.qty) : (o.submitted ? '0' : 'ยังไม่นับ'))).join(' · ') : 'ไม่มี')}</summary>${others}</details>
       <label class="l" for="qty">จำนวนที่นับได้ (PCS.)</label>
       <input id="qty" class="qty" type="text" inputmode="numeric" autocomplete="off" placeholder="0" value="${esc(S.qty)}" ${locked ? 'disabled' : ''}>
       <div class="row" style="margin-top:12px;flex-wrap:nowrap">
