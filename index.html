@@ -159,7 +159,11 @@ table.t td.n,table.t th.n{text-align:right}
   .othl{display:block}.othc{display:none}
   .a-panel{scroll-margin-top:84px!important}
 }
-@media screen and (min-width:641px){.othl{display:none}.othc{display:block}}
+@media screen and (min-width:641px){.othl{display:none}.othc{display:block}
+  .a-scan .btnrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .a-scan .btnrow .btn{width:100%;min-height:46px;justify-content:center;white-space:nowrap}
+  .a-scan .btnrow .cntn{grid-column:1/-1;text-align:right}
+}
 .othl{background:#EEF2F7;border-radius:12px;padding:10px 14px;font-size:15px}
 .othl summary{cursor:pointer;font-weight:700}
 .a-scan{grid-area:scan;min-width:0}.a-panel{grid-area:panel;min-width:0;scroll-margin-top:8px}.a-list{grid-area:list;min-width:0}
@@ -1097,7 +1101,7 @@ function startApp() {
             ${window.__WEB__ ? `<button class="btn camb" style="background:${L.color}" data-act="camera" ${locked ? 'disabled' : ''}>📷 ยิง QR ด้วยกล้อง</button>` : ''}
             <button class="btn sec sm mlink" data-act="kbd">${S.kbd ? 'ซ่อนช่องพิมพ์' : '⌨ พิมพ์รหัสเอง'}</button>
             <button class="btn sec sm mlink" data-act="line-all">📋 ของที่มีในไลน์</button>
-            <button class="btn sm m-hide" style="background:#17406F" data-act="print-sheet" ${M ? '' : 'disabled'}>🖨 พิมพ์ใบเช็คสต็อก (ยอด SimLex ล่าสุด)</button>
+            <button class="btn sm m-hide" style="background:#17406F" data-act="print-sheet" title="พิมพ์ใบเช็คสต็อก (ยอด SimLex ล่าสุด)" ${M ? '' : 'disabled'}>🖨 พิมพ์ใบเช็คสต็อก</button>
             <span class="muted cntn">นับแล้ว ${d.entries.length} รายการ</span>
           </div>
         </div>
