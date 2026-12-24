@@ -157,7 +157,24 @@ table.t td.n,table.t th.n{text-align:right}
   .a-scan .btnrow .m-hide{display:none}
   .a-scan .btnrow .cntn{grid-column:1/-1;text-align:center}
   .othl{display:block}.othc{display:none}
-  .a-panel{scroll-margin-top:84px!important}
+  .a-panel{scroll-margin-top:66px!important}
+  .a-panel:not(.empty)~.a-list{padding-bottom:50vh}
+  .pcard{display:flex;flex-direction:column;padding:12px 14px!important}
+  .pcard>*{order:5}
+  .pcard .pc-code{order:0;font-size:22px!important;line-height:1.2}
+  .pcard .pc-name{order:0;font-size:15px!important;line-height:1.3}
+  .pcard .pc-model{display:none}
+  .pcard .banner{order:0;margin:6px 0!important;padding:8px 10px;font-size:14px}
+  .pcard .pc-stats{order:1;margin:8px 0 4px!important;gap:8px;flex-wrap:nowrap}
+  .pcard .pc-stats .stat{min-width:0;padding:6px 10px;border-radius:10px}
+  .pcard .pc-stats .stat span{font-size:12px;line-height:1.25;white-space:nowrap}
+  .pcard .pc-stats .stat b{font-size:19px;line-height:1.25}
+  .pcard .pc-l2{display:none}
+  .pcard .pc-qlab{order:2;margin:2px 0;font-size:15px}
+  .pcard #qty{order:3;min-height:54px;height:54px;font-size:28px;padding:4px 14px}
+  .pcard .pc-save{order:4;margin-top:8px!important}
+  .pcard .pc-save .btn{min-height:52px;font-size:19px}
+  .pcard .othl{margin-top:10px}
 }
 @media screen and (min-width:641px){.othl{display:none}.othc{display:block}
   .a-scan .btnrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -887,6 +904,15 @@ function startApp() {
     render();
     const c2 = $('#code'); if (c2 && cv) c2.value = cv;
   }
+  // มือถือ: คีย์บอร์ดเด้งแล้วบังปุ่มบันทึก → เลื่อนขึ้นให้พอดี
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', () => {
+    if (window.innerWidth > 640 || S.view !== 'count' || !S.item || document.activeElement !== $('#qty')) return;
+    setTimeout(() => {
+      const sv = document.querySelector('[data-act=save]'), vv = window.visualViewport; if (!sv) return;
+      const over = sv.getBoundingClientRect().bottom + 8 - (vv.offsetTop + vv.height);
+      if (over > 0) window.scrollBy({ top: over, behavior: 'smooth' });
+    }, 350);
+  });
   document.addEventListener('click', (e) => { document.querySelectorAll('details.pcmenu[open]').forEach((d) => { if (!d.contains(e.target)) d.open = false; }); });
   window.addEventListener('online', () => { qFail = 0; runQueue(); });
   setTimeout(runQueue, 1500);
@@ -1134,21 +1160,21 @@ function startApp() {
     const others = it.others.length
       ? it.others.map((o) => `<div>${esc(o.name)}: ${o.qty !== null ? 'นับแล้ว <b>' + fmt(o.qty) + '</b> ชิ้น' : (o.submitted ? 'ส่งยอดแล้ว ไม่มีของ' : 'ยังไม่ได้นับ')}</div>`).join('')
       : '<div>ไม่มี (อยู่ไลน์นี้ไลน์เดียว)</div>';
-    return `<div class="card" style="padding:22px 26px">
-      <div style="font-size:30px;font-weight:700;overflow-wrap:anywhere">${esc(it.code)}</div>
-      <div style="font-size:20px">${esc(it.name || '(ไม่มีชื่อ)')}</div>
-      <div class="muted">${it.model ? 'Model ' + esc(it.model) : ''}${it.process ? ' · Process ' + esc(it.process) : ''}</div>
+    return `<div class="card pcard" style="padding:22px 26px">
+      <div class="pc-code" style="font-size:30px;font-weight:700;overflow-wrap:anywhere">${esc(it.code)}</div>
+      <div class="pc-name" style="font-size:20px">${esc(it.name || '(ไม่มีชื่อ)')}</div>
+      <div class="muted pc-model">${it.model ? 'Model ' + esc(it.model) : ''}${it.process ? ' · Process ' + esc(it.process) : ''}</div>
       ${!it.known ? '<div class="banner warn" style="margin:12px 0">ไม่พบรหัสนี้ใน BOM และ STOCK PD2 ตรวจรหัสให้ถูกต้องก่อนบันทึก (ถ้ายืนยันว่าถูก บันทึกได้ PC จะเห็นเป็นรายการพิเศษ)</div>' : ''}
       ${it.known && it.belongsToLine === false ? '<div class="banner info" style="margin:12px 0">Item นี้ไม่อยู่ในรายการของไลน์นี้ใน BOM (ถ้านับได้จริงบันทึกได้ตามปกติ)</div>' : ''}
-      <div class="row" style="margin:12px 0">
-        <div class="stat wait" style="flex:1"><span>ยอด SimLex (STOCK PD2)</span><b>${it.simlex === null ? 'ไม่มีใน STOCK PD2' : fmt(it.simlex)}</b></div>
+      <div class="row pc-stats" style="margin:12px 0">
+        <div class="stat wait" style="flex:1"><span>ยอด SimLex<i class="pc-l2" style="font-style:normal"> (STOCK PD2)</i></span><b>${it.simlex === null ? 'ไม่มีใน STOCK PD2' : fmt(it.simlex)}</b></div>
         <div class="stat wait" style="flex:1"><span>ไลน์นี้นับไว้แล้ว</span><b>${it.mine === null ? '-' : fmt(it.mine)}</b></div>
       </div>
       <div class="card othc" style="background:#EEF2F7;padding:12px 16px"><div style="font-weight:700;margin-bottom:4px">ไลน์อื่นที่มี Item นี้</div>${others}</div>
       <details class="othl"><summary>ไลน์อื่น: ${esc(it.others.length ? it.others.map((o) => o.name + ' ' + (o.qty !== null ? fmt(o.qty) : (o.submitted ? '0' : 'ยังไม่นับ'))).join(' · ') : 'ไม่มี')}</summary>${others}</details>
-      <label class="l" for="qty">จำนวนที่นับได้ (PCS.)</label>
+      <label class="l pc-qlab" for="qty">จำนวนที่นับได้ (PCS.)</label>
       <input id="qty" class="qty" type="text" inputmode="numeric" autocomplete="off" placeholder="0" value="${esc(S.qty)}" ${locked ? 'disabled' : ''}>
-      <div class="row" style="margin-top:12px;flex-wrap:nowrap">
+      <div class="row pc-save" style="margin-top:12px;flex-wrap:nowrap">
         <button class="btn big" style="flex:1;background:${L.color}" data-act="save" ${locked || S.busy ? 'disabled' : ''}>บันทึกยอด</button>
         ${it.mine !== null ? `<button class="btn sec big" style="flex:0 0 auto" data-act="add" ${locked || S.busy ? 'disabled' : ''}>บวกเพิ่ม</button>` : ''}
       </div>
@@ -1331,7 +1357,7 @@ function startApp() {
       if (code && !S.item && !code.disabled) code.focus({ preventScroll: true });
       else if (S.item && $('#qty') && !$('#qty').disabled) { const q = $('#qty'); q.focus({ preventScroll: true }); q.select(); }
       // พาไปที่ช่องที่ต้องใช้ต่อทันที: ยิงแล้วเลื่อนไปช่องจำนวน / บันทึกแล้วกลับไปช่องยิง
-      if (S.item) { const p = $('#panel'); if (p) { const r = p.getBoundingClientRect(); if (r.top < 0 || r.bottom > window.innerHeight) p.scrollIntoView({ block: 'start', behavior: 'smooth' }); } }
+      if (S.item) { const p = $('#panel'); if (p) { const r = p.getBoundingClientRect(); if (r.top < 0 || r.bottom > window.innerHeight || window.innerWidth <= 640) p.scrollIntoView({ block: 'start', behavior: 'smooth' }); } }
       else if (S.scrollTop) { S.scrollTop = false; window.scrollTo({ top: 0, behavior: 'smooth' }); }
     }
   }
