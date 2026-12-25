@@ -1804,17 +1804,73 @@ function startPc() {
   let msgTimer;
   function say(text, kind) { S.msg = { text, kind: kind || 'good' }; clearTimeout(msgTimer); msgTimer = setTimeout(() => { S.msg = null; render(); }, 6000); render(); }
 
-  async function load() {
-    try {
-      S.meta = await api('/api/meta');
-      if (S.tab === 'overview') S.dash = await api('/api/dashboard' + rq());
-      if (S.tab === 'items') S.items = await api('/api/items?q=' + encodeURIComponent(S.q) + '&status=' + S.status + rqa());
-      if (S.tab === 'log') S.log = await api('/api/log' + rq());
-      if (S.tab === 'pre' || S.tab === 'trend' || S.tab === 'overview') { const r = await api('/api/line/CNC?full=1'); S.pre = buildPre(r.master); }
-      if ((S.tab === 'pre' || S.tab === 'setup') && !S.reisPulled) { S.reisPulled = true; await pullReis(); }   // no34 RE&IS ย้ายไปแท็บนำเข้าไฟล์
-      if (S.tab === 'trend') S.trendApp = await loadTrendRounds();
-    } catch (e) { if (e.message !== 'auth') say(e.message, 'err'); }
+  // no36 โหลดเร็วขึ้น: (1) ขอข้อมูลพร้อมกัน (2) โชว์ข้อมูลที่จำไว้ก่อน แล้วอัปเดตตามหลัง
+  const LINEP = '/api/line/CNC?full=1', CKEY = 'pcCache1';
+  let MEM = {}, loadSeq = 0;
+  try { if (H.getCode()) MEM = JSON.parse(localStorage.getItem(CKEY) || '{}') || {}; } catch (_) { MEM = {}; }
+  async function pull(p) {
+    const d = await api(p);
+    MEM[p] = { d, at: Date.now() };
+    if (p === '/api/meta' || p === '/api/dashboard' || p === LINEP) {
+      const o = {}; ['/api/meta', '/api/dashboard', LINEP].forEach((k) => { if (MEM[k]) o[k] = MEM[k]; });
+      try { localStorage.setItem(CKEY, JSON.stringify(o)); } catch (_) {}
+    }
+    return d;
+  }
+  function pathsOf(tab) {
+    const a = ['/api/meta'];
+    if (tab === 'overview') a.push('/api/dashboard' + rq());
+    if (tab === 'items') a.push('/api/items?q=' + encodeURIComponent(S.q) + '&status=' + S.status + rqa());
+    if (tab === 'log') a.push('/api/log' + rq());
+    if (tab === 'pre' || tab === 'trend' || tab === 'overview') a.push(LINEP);
+    return a;
+  }
+  function applyMem(paths) {
+    const get = (p) => (MEM[p] ? MEM[p].d : null);
+    if (get('/api/meta')) S.meta = get('/api/meta');
+    paths.forEach((p) => {
+      if (p.indexOf('/api/dashboard') === 0) S.dash = get(p);
+      else if (p.indexOf('/api/items') === 0) S.items = get(p);
+      else if (p.indexOf('/api/log') === 0) S.log = get(p);
+      else if (p === LINEP) S.pre = get(p) && S.meta ? buildPre(get(p).master) : null;
+    });
+    S.dataAt = paths.every((p) => MEM[p]) ? Math.min(...paths.map((p) => MEM[p].at)) : 0;
+  }
+  // วาดใหม่โดยไม่ล้างช่องที่กำลังพิมพ์อยู่
+  function renderKeep() {
+    const act = document.activeElement && document.activeElement.id, old = {};
+    ['q', 'st', 'tol', 'rlabel'].forEach((k) => { const el = document.getElementById(k); if (el && (k === 'st' ? el.value !== S.status : el.value !== el.defaultValue)) old[k] = el.value; });
     render();
+    Object.keys(old).forEach((k) => { const el = document.getElementById(k); if (el) el.value = old[k]; });
+    const f = act && document.getElementById(act); if (f && f !== document.activeElement) f.focus();
+  }
+  function load(passive) {
+    const id = ++loadSeq, tab = S.tab, paths = pathsOf(tab), draw = passive ? renderKeep : render;
+    S.fresh = false; S.upErr = false;
+    applyMem(paths); draw();
+    S.loading = (async () => {
+      const jobs = paths.map(pull);
+      if ((tab === 'pre' || tab === 'setup') && !S.reisPulled) { S.reisPulled = true; jobs.push(pullReis()); }   // no34 RE&IS อยู่แท็บนำเข้าไฟล์
+      if (tab === 'trend') jobs.push(jobs[0].then((m) => loadTrendRounds(m)).then((t) => { S.trendApp = t; }));
+      const bad = (await Promise.allSettled(jobs)).find((r) => r.status === 'rejected');
+      if (id !== loadSeq) return;
+      applyMem(paths);
+      S.fresh = !bad; S.upErr = !!bad;
+      if (bad && bad.reason.message !== 'auth') S.msg = { text: bad.reason.message, kind: 'err' };
+      renderKeep();
+    })();
+    return S.loading;
+  }
+  // งานพิมพ์/ส่งออก/ปิดรอบ ต้องใช้ข้อมูลล่าสุดเท่านั้น
+  async function waitFresh() {
+    let p; do { p = S.loading; await p; } while (p !== S.loading);
+    if (!S.fresh) say('ยังดึงข้อมูลล่าสุดไม่ได้ จึงยังไม่ทำรายการนี้ ลองรีเฟรชหน้าแล้วกดใหม่', 'err');
+    return S.fresh;
+  }
+  function freshTag() {
+    const t = S.dataAt ? new Date(S.dataAt).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+    const [c, x] = S.upErr ? ['#C62828', '⚠ อัปเดตไม่ได้' + (t ? ' · แสดงข้อมูลเมื่อ ' + t : '')] : S.fresh ? ['#1E7B3C', '✓ ข้อมูลล่าสุด ' + t] : ['#B54708', t ? '⏳ แสดงข้อมูลเมื่อ ' + t + ' · กำลังอัปเดต…' : '⏳ กำลังโหลด…'];
+    return `<div id="fresh" class="noprint" role="status" style="margin:-6px 0 12px;font-size:15px;font-weight:600;color:${c}">${x}</div>`;
   }
 
   function head() {
@@ -1961,6 +2017,7 @@ function startPc() {
   // ส่งไฟล์ RE&IS ขึ้นเซิร์ฟเวอร์ ให้แท็บเล็ตหัวหน้างานตามรอยได้ด้วย
   async function pushReis(full) {
     const R = S.reis; if (!R) return;
+    S.reisPush = (S.reisPush || 0) + 1;
     const body = { v: R.v || 1, name: R.name, count: R.count, sim: R.sim, first: R.first, last: R.last };
     if (full) body.rows = R.rows;
     try { await api('/api/admin/reis', { method: 'POST', body: JSON.stringify(body) }); if (full) say('อ่านไฟล์ RE&IS แล้ว: รับ-จ่ายของ PD2 ' + R.rows.length + ' รายการ · ส่งขึ้นระบบแล้ว หัวหน้างานกด "ตามรอย" บนแท็บเล็ตได้'); }
@@ -1968,7 +2025,8 @@ function startPc() {
   }
   async function pullReis() {
     try {
-      const r = await api('/api/reis?all=1');
+      const was = S.reis, n = S.reisPush || 0, r = await api('/api/reis?all=1');
+      if (S.reis !== was || (S.reisPush || 0) !== n) return;   // มีคนเปลี่ยนไฟล์/เวลาระหว่างโหลด ไม่ทับ
       if (r && r.meta) { S.reis = Object.assign({}, r.meta, { rows: r.rows }); try { localStorage.setItem(RKEY, JSON.stringify(S.reis)); } catch (_) {} }
       else if (r && !r.meta && S.reis) await pushReis(true);
     } catch (_) {}
@@ -2108,13 +2166,11 @@ function startPc() {
     const m = S.meta, iso = m && m.round && m.round.stock_uploaded_at;
     return S.repDate || (iso ? new Date(iso) : new Date()).toISOString().slice(0, 10);
   }
-  async function loadTrendRounds() {
-    const out = [];
-    for (const r of (S.meta.rounds || []).slice().reverse()) {
-      if (r.id === S.meta.round.id) continue;
-      try { const d = await api('/api/dashboard?round=' + r.id); if (d.stats.finalCount) out.push({ label: r.label, n: d.stats.finalCount, ok: d.stats.ok + d.stats.tol, src: 'app' }); } catch (_) {}
-    }
-    return out;
+  async function loadTrendRounds(meta) {
+    const rs = (meta.rounds || []).slice().reverse().filter((r) => r.id !== meta.round.id);
+    const ds = await Promise.all(rs.map((r) => pull('/api/dashboard?round=' + r.id).catch(() => null)));
+    return rs.map((r, i) => ({ label: r.label, d: ds[i] })).filter((x) => x.d && x.d.stats.finalCount)
+      .map((x) => ({ label: x.label, n: x.d.stats.finalCount, ok: x.d.stats.ok + x.d.stats.tol, src: 'app' }));
   }
   function trendData() {
     const P = S.pre, rows = HIST.map(([label, n, ok]) => ({ label, n, ok, src: 'xls' })).concat(S.trendApp || []);
@@ -2389,11 +2445,12 @@ function startPc() {
 
   function render() {
     const keep = { q: $('#q') && $('#q') === document.activeElement };
-    const body = { overview: viewOverview, pre: viewPre, trend: viewTrend, items: viewItems, log: viewLog, setup: viewSetup }[S.tab]();
+    const body = { overview: viewOverview, pre: viewPre, trend: viewTrend, items: viewItems, log: viewLog, setup: viewSetup }[S.tab];
+    const bodyHtml = S.meta && (S.pre || (S.tab !== 'pre' && S.tab !== 'trend')) ? body() : '<p>กำลังโหลด...</p>';
     // เก็บช่องเลือกไฟล์ตัวเดิมไว้ ไม่ให้ไฟล์ที่เลือกแล้วหายตอนหน้าวาดใหม่
     const files = ['bomfile', 'stockfile'].map((id) => document.getElementById(id)).filter((el) => el && el.files && el.files.length);
     files.forEach((el) => el.remove());
-    $('#app').innerHTML = head() + `<div class="wrap">${tabs()}${S.msg ? `<div class="banner ${S.msg.kind === 'err' ? 'err' : 'good'}" style="margin-bottom:14px">${esc(S.msg.text)}</div>` : ''}${body}</div>${modal()}`;
+    $('#app').innerHTML = head() + `<div class="wrap">${tabs()}${freshTag()}${S.msg ? `<div class="banner ${S.msg.kind === 'err' ? 'err' : 'good'}" style="margin-bottom:14px">${esc(S.msg.text)}</div>` : ''}${bodyHtml}</div>${modal()}`;
     files.forEach((el) => { const fresh = document.getElementById(el.id); if (fresh) fresh.replaceWith(el); });
     if (keep.q) { const q = $('#q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
   }
@@ -2443,6 +2500,7 @@ function startPc() {
     const b = ev.target.closest('[data-act]');
     if (!b) return;
     const act = b.dataset.act;
+    if (/^(print-|export-|new-round)/.test(act) && !S.fresh && !(await waitFresh())) return;
     if (act === 'close-modal') { if (ev.target.closest('.modal') && !ev.target.closest('button')) return; S.modal = null; render(); }
     else if (act === 'search') { S.q = $('#q').value; S.status = $('#st').value; load(); }
     else if (act === 'up-bom') upload('bom');
