@@ -1592,8 +1592,9 @@ function startApp() {
     it.others.forEach((o) => { if (o.qty !== null) parts.push(o.name + ' ' + fmt(o.qty)); });
     const waiting = it.others.filter((o) => o.qty === null && !o.submitted).map((o) => o.name);
     const total = parts.length ? (it.mine || 0) + it.others.reduce((a, o) => a + (o.qty || 0), 0) : null;
+    const old = r && r.meta && r.meta.round && S.meta && S.meta.round && Number(r.meta.round) !== Number(S.meta.round.id);   // no34
     const body = r && r.meta
-      ? H.stockCard(r.meta, r.moves, it.simlex, total, 'นับได้รวมทุกไลน์') +
+      ? (old ? `<div class="banner warn" style="margin-top:12px">⚠ ข้อมูลนี้เป็นของรอบก่อน (ไฟล์ ${esc(r.meta.name || '')}) — PC ยังไม่ได้อัปไฟล์ RE&IS ของรอบนี้</div>` : '') + H.stockCard(r.meta, r.moves, it.simlex, total, 'นับได้รวมทุกไลน์') +
         (parts.length ? `<div style="margin-top:8px;font-size:15px">นับได้: ${esc(parts.join(' · '))}${waiting.length ? ` <span class="muted">(ยังไม่นับ: ${esc(waiting.join(', '))})</span>` : ''}</div>` : '')
       : '<div class="banner warn" style="margin-top:12px">PC ยังไม่ได้อัปโหลดไฟล์ RE&IS เดือนนี้ เลยยังตามรอยไม่ได้ (แจ้ง PC ให้เลือกไฟล์ที่แท็บ "ตรวจก่อนส่ง")</div>';
     await modalBox(`<div class="row" style="align-items:flex-start"><div class="spacer"><div style="font-size:22px;font-weight:700;overflow-wrap:anywhere">${esc(it.code)}</div><div>${esc(it.name || '')}</div></div><button type="button" class="btn sec sm" data-x="no">ปิด</button></div>${body}`, 760);
@@ -1810,7 +1811,7 @@ function startPc() {
       if (S.tab === 'items') S.items = await api('/api/items?q=' + encodeURIComponent(S.q) + '&status=' + S.status + rqa());
       if (S.tab === 'log') S.log = await api('/api/log' + rq());
       if (S.tab === 'pre' || S.tab === 'trend' || S.tab === 'overview') { const r = await api('/api/line/CNC?full=1'); S.pre = buildPre(r.master); }
-      if (S.tab === 'pre' && !S.reisPulled) { S.reisPulled = true; await pullReis(); }
+      if ((S.tab === 'pre' || S.tab === 'setup') && !S.reisPulled) { S.reisPulled = true; await pullReis(); }   // no34 RE&IS ย้ายไปแท็บนำเข้าไฟล์
       if (S.tab === 'trend') S.trendApp = await loadTrendRounds();
     } catch (e) { if (e.message !== 'auth') say(e.message, 'err'); }
     render();
@@ -1994,16 +1995,18 @@ function startPc() {
     });
     return out;
   }
-  function reisCard() {
+  function reisOld() { const R = S.reis; return !!(R && R.round && S.meta && S.meta.round && Number(R.round) !== Number(S.meta.round.id)); }   // no34
+  function reisCard(title) {
     const R = S.reis;
     return `<div class="card" style="margin-bottom:18px"><div class="row" style="justify-content:space-between;align-items:flex-start">
-        <div><h2 style="font-size:20px;margin:0 0 4px">เบาะแสตามหาของ (ไฟล์ RE&IS จาก SimLex)</h2>
+        <div>${title || '<h2 style="font-size:20px;margin:0 0 4px">เบาะแสตามหาของ (ไฟล์ RE&IS จาก SimLex)</h2>'}
         <p class="muted" style="margin:0">อัปโหลดไฟล์ประวัติรับ-จ่าย (RE&IS) ของเดือนนั้น ระบบจะใส่เบาะแสให้ทุกรายการไม่ตรง · ใช้เฉพาะคลัง PD2 · ส่งขึ้นระบบให้หัวหน้างานกด "ตามรอย" บนแท็บเล็ตได้ด้วย</p></div>
         <label class="btn sec sm" style="cursor:pointer">${R ? 'เปลี่ยนไฟล์' : 'เลือกไฟล์ RE&IS'}<input id="reisfile" type="file" accept=".xlsx" style="display:none"></label></div>
       ${R ? `<div class="row" style="gap:14px;margin-top:10px;align-items:center;font-size:15px"><span>📄 <b>${esc(R.name)}</b> · PD2 ${R.rows.length} รายการ · ${serialToStr(R.first)} – ${serialToStr(R.last)}</span>
         <label>เวลานับ <input id="reis-count" type="datetime-local" value="${serialToInput(R.count)}" style="width:auto;min-height:40px"></label>
         <label>เวลาดึง SimLex <input id="reis-sim" type="datetime-local" value="${serialToInput(R.sim)}" style="width:auto;min-height:40px"></label>
         <button class="btn ghost sm" style="color:#8F1D12" data-act="reis-clear">ล้างไฟล์</button></div>` : ''}
+      ${reisOld() ? `<div class="banner warn" style="margin-top:10px">⚠ ไฟล์นี้เป็นของรอบก่อน — กด "เปลี่ยนไฟล์" แล้วเลือก RE&IS ของรอบ ${esc(S.meta.round.label)} (หัวหน้าไลน์กด 🔍 ตามรอย จะยังเห็นข้อมูลเดือนก่อน)</div>` : ''}
     </div>`;
   }
 
@@ -2028,7 +2031,7 @@ function startPc() {
         <tr style="background:#F2F5F9"><td><b>รวม (Item ไม่ซ้ำ)</b></td><td class="n"><b>${P.n}</b></td><td class="n" style="color:#1E7B3C"><b>${P.ok}</b></td><td class="n" style="color:#C62828"><b>${P.bad.length}</b></td><td class="n"><b>${P.pct === null ? '-' : P.pct + '%'}</b></td><td colspan="2"></td></tr>
         </tbody></table></div>
         <p class="muted" style="margin-bottom:0;font-size:15px">ผลรวมของแต่ละไลน์บวกกันจะมากกว่าแถว "รวม" เพราะ Item ที่อยู่หลายไลน์ถูกนับในทุกไลน์ที่เกี่ยวข้อง แต่ในแถวรวมนับเป็น 1</p></div>
-      ${reisCard()}
+      <div class="card" style="margin-bottom:18px;font-size:15px">${S.reis ? `📄 ไฟล์ RE&IS (เบาะแสตามหาของ): <b>${esc(S.reis.name)}</b> · ${serialToStr(S.reis.first)} – ${serialToStr(S.reis.last)}${reisOld() ? ' <b style="color:#B54708">⚠ ของรอบก่อน</b>' : ''}` : '📄 ยังไม่มีไฟล์ RE&IS'} · <span class="muted">อัป/เปลี่ยนไฟล์ที่แท็บ "นำเข้าไฟล์ / ตั้งค่า"</span> <button class="btn sec sm" data-tab="setup" style="margin-left:6px">ไปที่นำเข้าไฟล์</button></div>
       <div class="card"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h2 style="font-size:20px;margin:0">รายการไม่ตรง ${bad.length} Item (เรียงส่วนต่างมากไปน้อย)</h2>
         <select id="preline" style="max-width:240px"><option value="">ทุกไลน์</option>${P.lines.map((l) => `<option value="${l.L.id}" ${f === l.L.id ? 'selected' : ''}>${esc(l.L.name)}</option>`).join('')}</select></div>
         <div class="scroll-x"><table class="t"><thead><tr><th>Item</th><th>Process</th><th>นับได้แยกไลน์</th><th class="n">รวม</th><th class="n">SimLex</th><th class="n">ส่วนต่าง</th><th>เบาะแส</th><th></th></tr></thead><tbody>
@@ -2349,10 +2352,11 @@ function startPc() {
         <p>รอบ <b>${esc(m.round.label)}</b>: ${m.stockCount ? 'มี ' + fmt(m.stockCount) + ' รายการ · ' + esc(m.round.stock_file || '') + ' · ' + thTime(m.round.stock_uploaded_at) : 'ยังไม่ได้อัปโหลด'}</p>
         <input id="stockfile" type="file" accept=".xlsx" aria-label="เลือกไฟล์ STOCK PD2"><div style="height:10px"></div>
         <button class="btn" data-act="up-stock" ${m.round.status !== 'open' ? 'disabled' : ''}>อัปโหลด STOCK PD2</button></div>
-      <div class="card"><h2 style="font-size:20px">3) ค่าเผื่อสำหรับสรุป %</h2>
+      <div style="grid-column:1/-1">${reisCard('<h2 style="font-size:20px;margin:0 0 4px">3) อัปโหลด RE&IS (ประวัติรับ-จ่าย) จาก SimLex</h2>')}</div>
+      <div class="card"><h2 style="font-size:20px">4) ค่าเผื่อสำหรับสรุป %</h2>
         <p class="muted">ผลต่างไม่เกินค่านี้นับว่า "ตรง" ตอนสรุป % ให้ผู้บริหารเท่านั้น ยอดปรับ SimLex ใช้ผลต่างจริงเสมอ</p>
         <div class="row"><input id="tol" type="text" inputmode="numeric" value="${m.tolerance}" style="max-width:120px"> <span>ชิ้น (±)</span> <button class="btn" data-act="save-tol">บันทึก</button></div></div>
-      <div class="card"><h2 style="font-size:20px">4) เปิดรอบนับใหม่</h2>
+      <div class="card"><h2 style="font-size:20px">5) เปิดรอบนับใหม่</h2>
         <p class="muted">ปิดรอบ <b>${esc(m.round.label)}</b> (ดูย้อนหลังได้ แก้ไม่ได้) แล้วเริ่มรอบใหม่ที่ยังไม่มียอดนับ หลังเปิดรอบใหม่ต้องอัปโหลด STOCK PD2 ใหม่</p>
         <div class="row"><input id="rlabel" type="text" placeholder="ชื่อรอบ เช่น 2026-11" style="max-width:220px"> <button class="btn danger" data-act="new-round">ปิดรอบนี้และเปิดรอบใหม่</button></div></div>
     </div>`;
