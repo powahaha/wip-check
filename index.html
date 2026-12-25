@@ -832,6 +832,14 @@ function startApp() {
     const x = M.notes[String(code).toUpperCase()];
     return (x && x[line]) || '';
   }
+  // no33 📍 งานอยู่ไลน์อื่น: เก็บในหมายเหตุของไลน์ที่แจ้ง รูปแบบ "📍 อยู่ที่ <ไลน์> · <ไลน์นี้> ไม่ได้นับ[ · หมายเหตุเดิม]" + ยอดไลน์นี้ = 0
+  function locTo(code, line) { const m = noteOf(code, line).match(/^📍 อยู่ที่ (.+?) · /); return m ? m[1] : ''; }
+  function locRest(code, line) { return noteOf(code, line).replace(/^📍 อยู่ที่ .+? · [^·]*?ไม่ได้นับ(?: · )?/, ''); }
+  function locFrom(code, line) {
+    const x = (M && M.notes && M.notes[String(code).toUpperCase()]) || {}, me = lname(line);
+    return Object.keys(x).filter((l) => l !== line && locTo(code, l) === me).map(lname);
+  }
+  function ntHTML(n) { return n ? `<div class="nt">${/^📍/.test(n) ? '' : '📝 '}${esc(n)}</div>` : ''; }
   function putEntry(e) {
     if (M) { const o = (M.order[S.line] = M.order[S.line] || []); const k = e.code.toUpperCase(); if (o.indexOf(k) < 0) o.push(k); }
     const list = S.lineData.entries.filter((x) => x.code.toUpperCase() !== e.code.toUpperCase());
@@ -1096,7 +1104,7 @@ function startApp() {
         ? `<div class="oth1">${(e.others || []).map((o) => `<span class="ltag ${o.qty !== null ? 'has' : ''}">${esc(o.name)} ${o.qty !== null ? fmt(o.qty) : (o.submitted ? '0' : 'ยังไม่นับ')}</span>`).join('')}</div>` : '';
       return `<div class="entry-wrap"><button class="entry m-${c.k} ${S.item && S.item.code.toUpperCase() === e.code.toUpperCase() ? 'sel' : ''}" style="--lc:${L.color}" data-act="open-entry" data-code="${esc(e.code)}">
         <div class="seq">${seq || '-'}</div>
-        <div class="c"><div class="code">${esc(e.code)} <span class="chip ${c.k}">${c.t}</span></div><div class="nm">${esc(e.name)}</div>${noteOf(e.code, S.line) ? `<div class="nt">📝 ${esc(noteOf(e.code, S.line))}</div>` : ''}${oth}</div>
+        <div class="c"><div class="code">${esc(e.code)} <span class="chip ${c.k}">${c.t}</span></div><div class="nm">${esc(e.name)}</div>${ntHTML(noteOf(e.code, S.line))}${oth}</div>
         <div class="ncol"><span class="mut">นับได้</span><b class="cnt">${fmt(e.qty)}</b>${counted.length ? `<span class="tot">รวม ${fmt(e.total)}</span>` : ''}</div>
         <div class="ncol"><span class="mut">SimLex</span><b class="sx">${c.nosim ? '0' : fmt(c.sx)}</b>${c.nosim ? '<span class="tot">ไม่มีใน SimLex</span>' : ''}</div>
         <div class="dbox ${diffCls(c.d)}"><b>${c.d > 0 ? '+' : ''}${fmt(c.d)}</b></div>
@@ -1202,6 +1210,7 @@ function startApp() {
       </div>
       <div class="card othc" style="background:#EEF2F7;padding:12px 16px"><div style="font-weight:700;margin-bottom:4px">ไลน์อื่นที่มี Item นี้</div>${others}</div>
       <details class="othl"><summary>ไลน์อื่น: ${esc(it.others.length ? it.others.map((o) => o.name + ' ' + (o.qty !== null ? fmt(o.qty) : (o.submitted ? '0' : 'ยังไม่นับ'))).join(' · ') : 'ไม่มี')}</summary>${others}</details>
+      ${locBlock(it, locked)}
       <label class="l pc-qlab" for="qty">จำนวนที่นับได้ (PCS.)</label>
       <input id="qty" class="qty" type="text" inputmode="numeric" autocomplete="off" placeholder="0" value="${esc(S.qty)}" ${locked ? 'disabled' : ''}>
       <div class="row pc-save" style="margin-top:12px;flex-wrap:nowrap">
@@ -1219,6 +1228,49 @@ function startApp() {
     </div>`;
   }
 
+
+  function locBlock(it, locked) {   // no33
+    const open = !!(S.lineData && S.lineData.round && S.lineData.round.status === 'open'), can = open && !locked;
+    const to = locTo(it.code, S.line), from = locFrom(it.code, S.line);
+    let h = from.length ? `<div class="banner info" style="margin:12px 0;font-size:17px">📍 <b>${esc(from.join(', '))}</b> แจ้งว่างานตัวนี้อยู่ที่ไลน์นี้ — ช่วยนับด้วย</div>` : '';
+    if (to) h += `<div class="banner warn" style="margin:12px 0;font-size:17px">📍 แจ้งไว้แล้วว่างานอยู่ที่ <b>${esc(to)}</b> · ไลน์นี้ลงยอด 0${can ? ` <button class="btn sec sm" data-act="loc-clear" style="margin-left:8px">ยกเลิก (ของอยู่ไลน์นี้)</button>` : ''}</div>`;
+    else if (it.others.length && can) h += `<div class="card" style="background:#FFF6E5;border:2px dashed #E08A00;padding:12px 16px;margin:12px 0">
+        <div style="font-weight:700">📍 งานตัวนี้ไม่ได้อยู่ไลน์นี้? อยู่ที่ไลน์ไหน</div>
+        <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap">${it.others.map((o) => `<button class="btn sec sm" data-act="loc-set" data-to="${esc(o.name)}">${esc(o.name)}</button>`).join('')}</div>
+        <div class="muted" style="font-size:14px;margin-top:6px">กดแล้ว ไลน์นี้ลงยอด 0 · รายการหายจาก "ยังไม่นับ" · ไลน์ที่เลือกจะเห็นป้ายให้นับ (ถ้ามีของอยู่ทั้ง 2 ที่ ให้นับส่วนของไลน์นี้ตามปกติ ไม่ต้องกด)</div></div>`;
+    return h;
+  }
+  async function locSet(to) {   // no33
+    const it = S.item; if (!it || S.busy || !to) return;
+    const me = lname(S.line);
+    if (!(await H.confirm(it.code + ' อยู่ที่ไลน์ ' + to + ' ใช่ไหม — ไลน์ ' + me + ' จะลงยอด 0 และไลน์ ' + to + ' จะเห็นป้ายให้นับ', 'ใช่ อยู่ที่ ' + to))) return;
+    const rest = locRest(it.code, S.line), note = ('📍 อยู่ที่ ' + to + ' · ' + me + ' ไม่ได้นับ' + (rest ? ' · ' + rest : '')).slice(0, 200);
+    try {
+      const r = await api('/api/note', { method: 'POST', body: JSON.stringify({ line: S.line, code: it.code, note, name: S.who }) });
+      if (M) { const k = it.code.toUpperCase(); (M.notes[k] = M.notes[k] || {})[S.line] = (r && r.note) || note; }
+    } catch (e) { toast(e.message, true); return; }
+    const q = $('#qty'); if (q) q.value = '0';
+    await save('set');
+    toast('📍 ' + it.code + ' อยู่ที่ ' + to + ' · ไลน์นี้ลงยอด 0 แล้ว', false);
+  }
+  async function locClear() {   // no33
+    const it = S.item; if (!it) return;
+    const code = it.code, k = code.toUpperCase(), rest = locRest(code, S.line);
+    try {
+      const r = await api('/api/note', { method: 'POST', body: JSON.stringify({ line: S.line, code, note: rest, name: S.who }) });
+      if (M) (M.notes[k] = M.notes[k] || {})[S.line] = (r && r.note) || rest;
+      if (M && M.counts[k] && M.counts[k][S.line] === 0) {
+        await flushQueue();
+        await api('/api/count?line=' + encodeURIComponent(S.line) + '&code=' + encodeURIComponent(code) + '&name=' + encodeURIComponent(S.who || ''), { method: 'DELETE' });
+        delete M.counts[k][S.line];
+        if (M.order[S.line]) M.order[S.line] = M.order[S.line].filter((x) => x !== k);
+        S.lineData.entries = S.lineData.entries.filter((e) => e.code.toUpperCase() !== k);
+      }
+      it.mine = null; S.qty = '';
+      toast('ยกเลิกแล้ว — นับยอดของไลน์นี้ได้ตามปกติ', false);
+      render();
+    } catch (e) { toast(e.message, true); }
+  }
 
   // ใบพิมพ์ "ใบเช็คของในไลน์": 1 Item ต่อ 1 แถว · # รันปกติ + NO. จากชีต Excel · ยอด SimLex 3 ครั้งล่าสุดที่อัปไฟล์ (สีหัวต่างกัน)
   function printSheet(L, shown, f) {
@@ -1266,10 +1318,10 @@ function startApp() {
     const shown = list.filter((x) => f === 'all' || (f === 'todo' ? !x.done : x.done));
     const rows = shown.map((x, i) => `<button class="arow ${x.done ? 'done' : 'todo'}" data-act="all-pick" data-code="${esc(x.code)}">
         <div class="an">${x.no === null ? '-' : x.no}</div>
-        <div class="c"><div class="code">${esc(x.code)}</div><div class="nm">${esc(x.name)}</div>${x.note ? `<div class="nt">📝 ${esc(x.note)}</div>` : ''}
+        <div class="c"><div class="code">${esc(x.code)}</div><div class="nm">${esc(x.name)}</div>${ntHTML(x.note)}${!x.done && locFrom(x.code, S.line).length ? `<div class="nt" style="background:#FFE08A;color:#7A4B00;font-weight:700;border-radius:6px;padding:2px 8px;display:inline-block">📍 ${esc(locFrom(x.code, S.line).join(', '))} แจ้งว่าอยู่ที่ไลน์นี้ — ต้องนับ</div>` : ''}
           ${x.others.length ? `<div class="oth1">${x.others.map((o) => `<span class="ltag ${o.qty !== null ? 'has' : ''}">${esc(o.name)}${o.qty !== null ? ' ' + fmt(o.qty) : ''}</span>`).join('')}</div>` : ''}</div>
         <div class="ncol"><span class="mut">SimLex</span><b class="sx">${x.simlex === null ? '-' : fmt(x.simlex)}</b></div>
-        <div class="ncol st">${x.done ? `<span class="mut">นับแล้ว</span><b class="cnt">${fmt(x.mine)}</b>` : '<b class="todo-t">ยังไม่นับ</b>'}</div>
+        <div class="ncol st">${x.done && locTo(x.code, S.line) ? `<span class="mut">📍 อยู่ที่</span><b class="cnt" style="font-size:16px">${esc(locTo(x.code, S.line))}</b>` : x.done ? `<span class="mut">นับแล้ว</span><b class="cnt">${fmt(x.mine)}</b>` : '<b class="todo-t">ยังไม่นับ</b>'}</div>
       </button>`).join('');
     return header('ของที่มีในไลน์ - ' + L.name, true, L.color) + `<div class="wrap">
       <div class="mbar">
@@ -1649,6 +1701,8 @@ function startApp() {
     else if (act === 'rename') renameFlow();
     else if (act === 'trace') traceFlow();
     else if (act === 'save-note') saveNote();
+    else if (act === 'loc-set') locSet(b.dataset.to);
+    else if (act === 'loc-clear') locClear();
     else if (act === 'open-entry') lookup(b.dataset.code, true);
     else if (act === 'todo-pick') { S.q = ''; lookup(b.dataset.code); }
     else if (act === 'save') save('set');
