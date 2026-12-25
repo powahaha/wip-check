@@ -1846,7 +1846,7 @@ function startPc() {
   }
   function load(passive) {
     const id = ++loadSeq, tab = S.tab, paths = pathsOf(tab), draw = passive ? renderKeep : render;
-    S.fresh = false; S.upErr = false;
+    S.fresh = false; S.upErr = false; S.loadT = Date.now();
     applyMem(paths); draw();
     S.loading = (async () => {
       const jobs = paths.map(pull);
@@ -1870,8 +1870,16 @@ function startPc() {
   function freshTag() {
     const t = S.dataAt ? new Date(S.dataAt).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
     const [c, x] = S.upErr ? ['#C62828', '⚠ อัปเดตไม่ได้' + (t ? ' · แสดงข้อมูลเมื่อ ' + t : '')] : S.fresh ? ['#1E7B3C', '✓ ข้อมูลล่าสุด ' + t] : ['#B54708', t ? '⏳ แสดงข้อมูลเมื่อ ' + t + ' · กำลังอัปเดต…' : '⏳ กำลังโหลด…'];
-    return `<div id="fresh" class="noprint" role="status" style="margin:-6px 0 12px;font-size:15px;font-weight:600;color:${c}">${x}</div>`;
+    return `<div id="fresh" class="noprint" role="status" style="margin:-6px 0 12px;font-size:15px;font-weight:600;color:${c}">${x}</div>` + bigLoad(t);
   }
+  // no37 นาฬิกาทรายกลางจอระหว่างรอข้อมูล (กดทะลุได้ ไม่บังการใช้งาน)
+  const waitSec = () => Math.floor((Date.now() - (S.loadT || Date.now())) / 1000) + ' วิ';
+  function bigLoad(t) {
+    if (S.fresh || S.upErr) return '';
+    return `<div id="bigload" class="noprint" aria-hidden="true" style="position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:15;pointer-events:none;background:rgba(255,255,255,.94);border:2px solid #17406F;border-radius:18px;padding:18px 30px;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.22);color:#17406F">
+      <div style="font-size:56px;line-height:1.15">⏳</div><div style="font-size:20px;font-weight:700">${t ? 'กำลังอัปเดต…' : 'กำลังโหลด…'} <span id="bigsec">${waitSec()}</span></div>${t ? `<div style="font-size:15px;margin-top:2px">ตัวเลขตอนนี้เป็นของ ${t}</div>` : ''}</div>`;
+  }
+  setInterval(() => { const e = document.getElementById('bigsec'); if (e) e.textContent = waitSec(); }, 500);
 
   function head() {
     const m = S.meta;
