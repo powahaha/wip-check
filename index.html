@@ -802,7 +802,7 @@ function startApp() {
       if (M.counts[k][line] === undefined) return;
       n++;
       const sx = M.stock[k] ? M.stock[k].qty : 0;
-      if (r3(totalOf(k) - sx) === 0) ok++;
+      if (Math.abs(r3(totalOf(k) - sx)) <= M.tol) ok++;   // no35 ใช้ค่าเผื่อเดียวกับหน้า PC
     });
     return { n, ok, bad: n - ok, pct: n ? Math.round(ok * 1000 / n) / 10 : null };
   }
@@ -1003,7 +1003,7 @@ function startApp() {
     </div>`;
   }
 
-  // หน้าหัวหน้างาน: เทียบแค่ 2 สถานะ ตรง (ส่วนต่าง = 0) / ไม่ตรง (ไม่ใช้ค่าเผื่อ ±1 ที่หน้านี้)
+  // หน้าหัวหน้างาน: เทียบแค่ 2 สถานะ ตรง / ไม่ตรง · no35: % การ์ดใช้ค่าเผื่อเดียวกับหน้า PC (M.tol)
   function cmpOf(e) {
     const sx = e.simlex === null || e.simlex === undefined ? 0 : Number(e.simlex);
     const d = r3(Number(e.total) - sx);
@@ -1842,7 +1842,7 @@ function startPc() {
     if (!P || !cur) return `${warn.map((w) => `<div class="banner warn" style="margin-bottom:12px">${esc(w)}</div>`).join('')}<p>${cur ? 'กำลังโหลด...' : 'รอบเก่า: ดูตัวเลขได้ในแท็บ "แนวโน้ม / รายงานเดือน"'}</p>`;
     const nSub = P.lines.filter((l) => l.submitted).length;
     return `${warn.map((w) => `<div class="banner warn" style="margin-bottom:12px">${esc(w)}</div>`).join('')}
-      <div class="banner info" style="margin-bottom:14px;font-weight:500">% ทุกหน้าคิดแบบเดียวกับไฟล์ TOTAL STOCK PD2: Item ที่นับ (ตัดตัวซ้ำ) ส่วนต่าง 0 หรือ ±1 นับว่าตรง · คำนวณสดจากยอดที่คีย์ ไม่ต้องรอไลน์ส่ง</div>
+      <div class="banner info" style="margin-bottom:14px;font-weight:500">% ทุกหน้าคิดแบบเดียวกับไฟล์ TOTAL STOCK PD2: Item ที่นับ (ตัดตัวซ้ำ) ${tolTxt(pcTol())} นับว่าตรง (ตั้งได้ที่แท็บนำเข้าไฟล์ / ตั้งค่า ข้อ 4) · คำนวณสดจากยอดที่คีย์ ไม่ต้องรอไลน์ส่ง</div>
       <div class="grid g4" style="margin-bottom:18px">
         <div class="kpi"><div class="k">% ตรงกับ SimLex (รวมทุกไลน์)</div><div class="v" style="color:#14532D">${P.pct === null ? '-' : P.pct + '%'}</div><div class="muted">${P.ok} จาก ${P.n} Item · ตรงเป๊ะ ${P.exactPct === null ? '-' : P.exactPct + '%'}</div></div>
         <div class="kpi"><div class="k">ไม่ตรง ต้องตามหา</div><div class="v" style="color:#8F1D12">${P.bad.length}</div><div class="muted">Item · ดูรายการในแท็บ "ตรวจก่อนส่ง"</div></div>
@@ -1873,7 +1873,10 @@ function startPc() {
 
   // ---------- ตรวจก่อนส่ง: % รวมทุกไลน์ (Item ไม่ซ้ำ) ใช้ได้ตั้งแต่ไลน์ยังไม่กดส่ง เทียบตรงเป๊ะ (ส่วนต่าง = 0) ----------
   const r3 = (x) => Math.round(x * 1000) / 1000;
+  function pcTol() { const v = S.pre && S.pre.tol !== undefined ? S.pre.tol : (S.meta ? S.meta.tolerance : 0); return Number(v) || 0; }   // no35 ค่าเผื่อจากหน้าตั้งค่า คุมทุกหน้า
+  function tolTxt(t) { return t > 0 ? 'ต่าง 0 ถึง ±' + t : 'ต่าง 0 เท่านั้น'; }
   function buildPre(m) {
+    const tol = Number(m.tolerance !== undefined ? m.tolerance : (S.meta ? S.meta.tolerance : 0)) || 0;
     const info = {}, stock = {}, per = {}, order = {}, sub = m.submitted || {};
     m.items.forEach((r) => { info[r[0].toUpperCase()] = { code: r[0], name: r[1], process: r[3] }; });
     m.stock.forEach((r) => { stock[r[0].toUpperCase()] = { code: r[0], name: r[1], qty: Number(r[2]) }; });
@@ -1885,10 +1888,9 @@ function startPc() {
       total = r3(total);
       const sx = st ? st.qty : 0, d = r3(total - sx);
       return { k, code: (it && it.code) || (st && st.code) || k, name: (it && it.name) || (st && st.name) || '', process: it ? it.process : '',
-        per: p, lines: Object.keys(p), total, simlex: st ? st.qty : null, sx, d, ok: d === 0 || Math.abs(d) === 1, exact: d === 0 };
+        per: p, lines: Object.keys(p), total, simlex: st ? st.qty : null, sx, d, ok: Math.abs(d) <= tol, exact: d === 0 };
     });
     const byK = {}; items.forEach((x) => { byK[x.k] = x; });
-    const tol = Number(m.tolerance) || 0;
     const bad = items.filter((x) => !x.ok).sort((a, b) => Math.abs(b.d) - Math.abs(a.d));
     const multi = items.filter((x) => x.lines.length > 1).length;
     const cand = {}, nos = {}; (m.cand || []).forEach((r) => { const k = r[1].toUpperCase(); (cand[k] = cand[k] || []).push(r[0]); if (r[2] !== undefined && r[2] !== null && r[2] !== '' && isFinite(Number(r[2]))) (nos[k] = nos[k] || {})[r[0]] = Number(r[2]); });
@@ -2016,11 +2018,11 @@ function startPc() {
     if (!P) return '<p>กำลังโหลด...</p>';
     const f = S.preLine || '';
     const bad = f ? P.bad.filter((x) => x.per[f] !== undefined) : P.bad;
-    return `<div class="banner info" style="margin-bottom:14px;font-weight:500">ดูได้ทันทีตั้งแต่ไลน์ยังไม่กดส่งยอด · นับ Item ซ้ำหลายไลน์เป็น 1 รายการ (เอายอดทุกไลน์มารวมก่อนเทียบ SimLex) · ตรง = ส่วนต่าง 0 หรือต่าง ±1 พอดี (คิดแบบไฟล์ TOTAL STOCK PD2 · ตัวเลขเดียวกับแท็บภาพรวมและแนวโน้ม)</div>
+    return `<div class="banner info" style="margin-bottom:14px;font-weight:500">ดูได้ทันทีตั้งแต่ไลน์ยังไม่กดส่งยอด · นับ Item ซ้ำหลายไลน์เป็น 1 รายการ (เอายอดทุกไลน์มารวมก่อนเทียบ SimLex) · ตรง = ${tolTxt(pcTol())} (ค่าเผื่อจากแท็บตั้งค่า · ตัวเลขเดียวกับแท็บภาพรวมและแนวโน้ม)</div>
       <div class="grid g4" style="margin-bottom:18px">
         <div class="kpi"><div class="k">ตรงกับ SimLex (รวมทุกไลน์)</div><div class="v" style="color:#14532D">${P.pct === null ? '-' : P.pct + '%'}</div><div class="muted">${P.ok} จาก ${P.n} Item · ตรงเป๊ะ (ต่าง 0) ${P.exactPct === null ? '-' : P.exactPct + '%'}</div></div>
         <div class="kpi"><div class="k">Item ที่นับ (ไม่ซ้ำ)</div><div class="v" style="color:#17406F">${P.n}</div><div class="muted">อยู่หลายไลน์ ${P.multi} Item (นับเป็น 1)</div></div>
-        <div class="kpi"><div class="k">ไม่ตรง ต้องตามหา</div><div class="v" style="color:#C62828">${P.bad.length}</div><div class="muted">Item · ต่าง ±1 อีก ${P.pm1} ตัว นับว่าตรง</div></div>
+        <div class="kpi"><div class="k">ไม่ตรง ต้องตามหา</div><div class="v" style="color:#C62828">${P.bad.length}</div><div class="muted">Item${P.tol > 0 ? ` · ต่าง ≤ ±${P.tol} อีก ${P.pm1} ตัว นับว่าตรง` : ' · ค่าเผื่อ 0 (ต้องตรงเป๊ะ)'}</div></div>
         <a class="kpi" href="#notcounted" style="text-decoration:none;color:inherit"><div class="k">SimLex มีของ แต่ยังไม่มีใครนับ</div><div class="v" style="color:#C25E00">${P.notCounted}</div><div class="muted" style="text-decoration:underline">กดดูรายการ (ด้านล่างสุด)</div></a>
       </div>
       <div class="card" style="margin-bottom:18px"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h2 style="font-size:20px;margin:0">แยกตามไลน์ (ยอดรวมทุกไลน์เทียบ SimLex)</h2>
@@ -2055,7 +2057,7 @@ function startPc() {
         <div class="pl"><div class="pt">ใบตรวจรายการไม่ตรง SimLex · รอบ ${esc(S.meta.round.label)}</div><div class="pline">ไลน์ ${esc(L.name)}</div><div class="psub">${esc(L.sub || '')}</div></div>
         <div class="pc"><span>นับมา <b>${l.n}</b> รายการ</span><span>ตรง <b class="okc">${l.ok}</b></span><span>ไม่ตรง <b class="badc">${l.bad}</b></span></div>
         <div class="pr"><div class="ppct">${l.pct === null ? '-' : l.pct}%</div><div class="ppl">ตรงกับ SimLex</div></div></div>
-      <p class="pnote">เรียงจากส่วนต่างมากไปน้อย · ตรง = ต่าง 0 หรือ ±1 · รวม = ไลน์นี้ + ไลน์อื่น · ส่วนต่าง = รวม − SimLex · ช่อง "นับใหม่" และ "สาเหตุ" ให้เขียนมือ · PC พิมพ์เมื่อ ${esc(new Date().toLocaleString('th-TH'))}</p>
+      <p class="pnote">เรียงจากส่วนต่างมากไปน้อย · ตรง = ${tolTxt(pcTol())} · รวม = ไลน์นี้ + ไลน์อื่น · ส่วนต่าง = รวม − SimLex · ช่อง "นับใหม่" และ "สาเหตุ" ให้เขียนมือ · PC พิมพ์เมื่อ ${esc(new Date().toLocaleString('th-TH'))}</p>
       <table class="tbad"><colgroup><col style="width:3%"><col style="width:4.5%"><col style="width:15%"><col style="width:15%"><col style="width:9%"><col style="width:6.5%"><col style="width:11%"><col style="width:6.5%"><col style="width:6.5%"><col style="width:6.5%"><col style="width:7%"><col style="width:9.5%"></colgroup>
       <thead><tr><th>#</th><th class="n">NO.</th><th>Item</th><th>ชื่อ</th><th>Process</th><th class="n">ไลน์นี้</th><th>+ ไลน์อื่น</th><th class="n">รวม</th><th class="n">SimLex</th><th class="n">ส่วนต่าง</th><th>นับใหม่</th><th>สาเหตุ</th></tr></thead>
       <tbody>${bad.map((r, i) => `<tr><td>${i + 1}</td><td class="n">${r.seq}</td><td><b>${esc(r.x.code)}</b></td><td>${esc(r.x.name)}</td><td>${esc(r.x.process)}</td><td class="n"><b>${fmt(r.mine)}</b></td>
@@ -2085,7 +2087,7 @@ function startPc() {
       <table class="tbad tcover"><thead><tr><th>ไลน์</th><th class="n">นับมา</th><th class="n">ตรง</th><th class="n">ไม่ตรง</th><th class="n">% ตรง</th><th>ส่งยอด</th><th>รับใบ (ลงชื่อ)</th></tr></thead><tbody>
       ${P.lines.map((l) => `<tr><td><b style="color:${l.L.color}">${esc(l.L.name)}</b></td><td class="n">${l.n}</td><td class="n">${l.ok}</td><td class="n"><b class="badc">${l.bad}</b></td><td class="n"><b>${l.pct === null ? '-' : l.pct + '%'}</b></td><td>${l.submitted ? 'ส่งแล้ว' : 'ยังไม่ส่ง'}</td><td></td></tr>`).join('')}
       <tr><td><b>รวม (Item ไม่ซ้ำ)</b></td><td class="n"><b>${P.n}</b></td><td class="n"><b>${P.ok}</b></td><td class="n"><b class="badc">${P.bad.length}</b></td><td class="n"><b>${P.pct}%</b></td><td></td><td></td></tr></tbody></table>
-      <p class="pnote">ตรง = ต่าง 0 หรือ ±1 (แบบไฟล์ TOTAL) · ตรงเป๊ะ ${P.exactPct}% · SimLex มีของแต่ยังไม่มีใครนับ ${P.notCounted} รายการ (ไม่นำมาคิด %)</p></div>`;
+      <p class="pnote">ตรง = ${tolTxt(pcTol())} · ตรงเป๊ะ ${P.exactPct}% · SimLex มีของแต่ยังไม่มีใครนับ ${P.notCounted} รายการ (ไม่นำมาคิด %)</p></div>`;
     let box = document.getElementById('pall'); if (!box) { box = document.createElement('div'); box.id = 'pall'; document.body.appendChild(box); }
     box.innerHTML = cover + ls.map(lineSheet).join('');
     const pg = document.createElement('style'); pg.textContent = '@page{size:A4 landscape;margin:8mm}'; document.head.appendChild(pg); document.body.classList.add('print-bad', 'print-all');
@@ -2095,7 +2097,7 @@ function startPc() {
 
   // ---------- รายงานประจำเดือน (รูปแบบไฟล์ TOTAL STOCK PD2) + แนวโน้ม ----------
   // วิธีคิดแบบไฟล์ TOTAL: Balance = PD − SIMLEX, ต่าง ±1 พอดีไม่นับว่าผิด, % = จำนวนที่ Balance เป็น 0 ÷ จำนวน Item
-  const okXl = (d) => d === 0 || Math.abs(d) === 1;
+  const okXl = (d) => Math.abs(d) <= pcTol();   // no35
   // ผลเดือนก่อนๆ จากไฟล์ TOTAL STOCK PD2.xlsx (ชีต, จำนวน Item, ตรง)
   const HIST = [['28-02-25', 327, 114], ['31-03-25', 313, 130], ['30-04-25', 353, 176], ['30-05-25', 315, 145], ['29-06-25', 303, 162], ['30-07-25', 292, 169],
     ['29-08-25', 267, 185], ['30-09-25', 266, 192], ['31-10-25', 286, 192], ['31-10-25 (2)', 263, 213], ['24-12-25', 277, 198], ['29-01-26', 286, 215],
@@ -2148,7 +2150,7 @@ function startPc() {
         <button class="btn" style="background:#1E7B3C" data-act="export-total">ดาวน์โหลด TOTAL STOCK PD2 (.xlsx)</button></div></div>
         <div class="grid g4" style="margin-top:14px">
           <div class="kpi" style="background:#F5F7FA"><div class="k">ITEM ทั้งหมด</div><div class="v" style="color:#17406F">${P.n}</div></div>
-          <div class="kpi" style="background:#F5F7FA"><div class="k">ตรง (Balance 0, ±1 นับว่าตรง)</div><div class="v" style="color:#1E7B3C">${P.n - bal}</div></div>
+          <div class="kpi" style="background:#F5F7FA"><div class="k">ตรง (${tolTxt(pcTol())})</div><div class="v" style="color:#1E7B3C">${P.n - bal}</div></div>
           <div class="kpi" style="background:#F5F7FA"><div class="k">ไม่ตรง</div><div class="v" style="color:#C62828">${bal}</div></div>
           <div class="kpi" style="background:#F5F7FA"><div class="k">% ตรง เดือนนี้</div><div class="v" style="color:#14532D">${cur ? cur.pct + '%' : '-'}</div><div class="muted">${prev ? 'เดือนก่อน ' + prev.pct + '% (' + (cur.pct - prev.pct >= 0 ? '+' : '') + (Math.round((cur.pct - prev.pct) * 10) / 10) + ')' : ''}</div></div>
         </div></div>
@@ -2194,9 +2196,9 @@ function startPc() {
       put('M1', { t: 'd', v: dt, z: 'd/m/yyyy', s: { font: font({ bold: true }) } });
       const heads = [['B', 'ITEM', NAVY], ['C', 'PART NO.', NAVY], ['D', 'PART NAME', NAVY], ['E', 'PROCESS', NAVY]]
         .concat(LN.map((id, i) => [LC[i], lineOf(id).L.name, hex(lineOf(id).L.color)]))
-        .concat([['K', 'PD (รวม)', NAVY], ['L', 'SIMLEX', NAVY], ['M', 'Balance', NAVY], ['N', '±1', '6B7684'], ['O', 'สถานะ', NAVY]]);
+        .concat([['K', 'PD (รวม)', NAVY], ['L', 'SIMLEX', NAVY], ['M', 'Balance', NAVY], ['N', 'ค่าเผื่อ ±' + pcTol(), '6B7684'], ['O', 'สถานะ', NAVY]]);
       heads.forEach(([c, v, f]) => put(c + '2', { t: 's', v, s: H(f) }));
-      const sumG = list.reduce((a, x) => { const adj = x.d === -1 ? 1 : x.d === 1 ? -1 : 0; return a + r3(x.d + adj); }, 0);
+      const sumG = list.reduce((a, x) => { const adj = x.d !== 0 && Math.abs(x.d) <= pcTol() ? -x.d : 0; return a + r3(x.d + adj); }, 0);
       const row3 = { font: font({ bold: true }), fill: { fgColor: { rgb: 'EEF2F7' } }, alignment: { horizontal: 'center' }, border };
       put('B3', { t: 'n', f: `MAX(B4:B${last})`, v: n, s: row3 });
       put('C3', { t: 'n', f: `COUNTIF(M4:M${last},0)`, v: ok, s: row3 });
@@ -2209,7 +2211,7 @@ function startPc() {
       put('N3', { t: 's', v: '', s: row3 });
       put('O3', { t: 'n', f: `COUNTIF(O4:O${last},"ไม่ตรง")`, v: n - ok, z: '0" ไม่ตรง"', s: Object.assign({}, row3, { font: font({ bold: true, color: { rgb: RED } }) }) });
       list.forEach((x, i) => {
-        const r = 4 + i, d = x.d, adj = d === -1 ? 1 : d === 1 ? -1 : 0, g = r3(d + adj), st = g !== 0 ? 'ไม่ตรง' : adj ? 'ต่าง ±1' : 'ตรง';
+        const r = 4 + i, d = x.d, adj = d !== 0 && Math.abs(d) <= pcTol() ? -d : 0, g = r3(d + adj), st = g !== 0 ? 'ไม่ตรง' : adj ? 'ต่าง ±' + pcTol() : 'ตรง';
         const zebra = i % 2 ? { fill: { fgColor: { rgb: 'FAFBFD' } } } : {};
         put('B' + r, { t: 'n', v: i + 1, s: C(Object.assign({ alignment: { horizontal: 'center' } }, zebra)) });
         put('C' + r, { t: 's', v: x.code, s: C(Object.assign({ font: font({ bold: true }) }, zebra)) });
@@ -2219,9 +2221,9 @@ function startPc() {
         put('K' + r, { t: 'n', f: `SUM(F${r}:J${r})`, v: x.total, z: '#,##0.###', s: C(Object.assign({ font: font({ bold: true }) }, zebra)) });
         put('L' + r, { t: 'n', v: x.sx, z: '#,##0.###', s: C(zebra) });
         put('M' + r, { t: 'n', f: `ROUND(K${r}-L${r},3)+N${r}`, v: g, z: red, s: C(Object.assign({ font: font({ bold: g !== 0 }) }, zebra)) });
-        put('N' + r, { t: 'n', f: `IFERROR(IF(ROUND(K${r}-L${r},3)=-1,1,IF(ROUND(K${r}-L${r},3)=1,-1,0)),0)`, v: adj, z: '0;-0;""', s: C({ font: font({ color: { rgb: '6B7684' } }) }) });
-        const sf = st === 'ไม่ตรง' ? ['FDECEC', RED] : st === 'ต่าง ±1' ? ['FFF4D6', AMBER] : ['E8F5EC', GREEN];
-        put('O' + r, { t: 's', f: `IF(M${r}<>0,"ไม่ตรง",IF(N${r}<>0,"ต่าง ±1","ตรง"))`, v: st, s: C({ font: font({ bold: true, color: { rgb: sf[1] } }), fill: { fgColor: { rgb: sf[0] } }, alignment: { horizontal: 'center' } }) });
+        put('N' + r, { t: 'n', f: `IFERROR(IF(ABS(ROUND(K${r}-L${r},3))<=${pcTol()},-ROUND(K${r}-L${r},3),0),0)`, v: adj, z: '0;-0;""', s: C({ font: font({ color: { rgb: '6B7684' } }) }) });
+        const sf = st === 'ไม่ตรง' ? ['FDECEC', RED] : st.indexOf('ต่าง ±') === 0 ? ['FFF4D6', AMBER] : ['E8F5EC', GREEN];
+        put('O' + r, { t: 's', f: `IF(M${r}<>0,"ไม่ตรง",IF(N${r}<>0,"ต่าง ±${pcTol()}","ตรง"))`, v: st, s: C({ font: font({ bold: true, color: { rgb: sf[1] } }), fill: { fgColor: { rgb: sf[0] } }, alignment: { horizontal: 'center' } }) });
       });
       ws['!ref'] = 'B1:O' + last;
       ws['!cols'] = [{ wch: 1.5 }, { wch: 6 }, { wch: 28 }, { wch: 30 }, { wch: 10 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 11 }, { wch: 11 }, { wch: 10 }, { wch: 4 }, { wch: 9 }];
@@ -2235,7 +2237,7 @@ function startPc() {
       const sumAbs = (a) => r3(a.reduce((t, x) => t + x.d, 0));
       const title = (a, v) => sp(a, { t: 's', v, s: { font: font({ bold: true, sz: 12, color: { rgb: NAVY } }) } });
       sp('B2', { t: 's', v: 'สรุปเช็คสต็อก WIP ประจำเดือน · โรง 1 (PD2)', s: { font: font({ bold: true, sz: 18, color: { rgb: NAVY } }) } });
-      sp('B3', { t: 's', v: 'วันที่นับ ' + dt.toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' }) + ' · นับรวมทุกไลน์ ตัด Item ซ้ำ · ต่าง ±1 นับว่าตรง', s: { font: font({ color: { rgb: '6B7684' } }) } });
+      sp('B3', { t: 's', v: 'วันที่นับ ' + dt.toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' }) + ' · นับรวมทุกไลน์ ตัด Item ซ้ำ · ' + tolTxt(pcTol()) + ' นับว่าตรง', s: { font: font({ color: { rgb: '6B7684' } }) } });
       const kp = (col, label, f, v, z, color, note) => {
         sp(col + '5', { t: 's', v: label, s: { font: font({ bold: true, color: { rgb: '6B7684' } }), fill: { fgColor: { rgb: 'F2F5F9' } }, alignment: { horizontal: 'center', wrapText: true }, border } });
         const c = { t: 'n', v, z, s: { font: font({ bold: true, sz: 20, color: { rgb: color } }), fill: { fgColor: { rgb: 'F2F5F9' } }, alignment: { horizontal: 'center', vertical: 'center' }, border } }; if (f) c.f = f; sp(col + '6', c);
@@ -2354,7 +2356,7 @@ function startPc() {
         <button class="btn" data-act="up-stock" ${m.round.status !== 'open' ? 'disabled' : ''}>อัปโหลด STOCK PD2</button></div>
       <div style="grid-column:1/-1">${reisCard('<h2 style="font-size:20px;margin:0 0 4px">3) อัปโหลด RE&IS (ประวัติรับ-จ่าย) จาก SimLex</h2>')}</div>
       <div class="card"><h2 style="font-size:20px">4) ค่าเผื่อสำหรับสรุป %</h2>
-        <p class="muted">ผลต่างไม่เกินค่านี้นับว่า "ตรง" ตอนสรุป % ให้ผู้บริหารเท่านั้น ยอดปรับ SimLex ใช้ผลต่างจริงเสมอ</p>
+        <p class="muted">ผลต่างไม่เกินค่านี้นับว่า "ตรง" ทุกหน้า (การ์ดหัวหน้าไลน์ · หน้า PC · ไฟล์ Excel สรุปผู้บริหาร) ตั้ง 0 = ต้องตรงเป๊ะ ยอดปรับ SimLex ใช้ผลต่างจริงเสมอ</p>
         <div class="row"><input id="tol" type="text" inputmode="numeric" value="${m.tolerance}" style="max-width:120px"> <span>ชิ้น (±)</span> <button class="btn" data-act="save-tol">บันทึก</button></div></div>
       <div class="card"><h2 style="font-size:20px">5) เปิดรอบนับใหม่</h2>
         <p class="muted">ปิดรอบ <b>${esc(m.round.label)}</b> (ดูย้อนหลังได้ แก้ไม่ได้) แล้วเริ่มรอบใหม่ที่ยังไม่มียอดนับ หลังเปิดรอบใหม่ต้องอัปโหลด STOCK PD2 ใหม่</p>
